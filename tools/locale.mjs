@@ -7,8 +7,8 @@ import { parse } from 'acorn';
 import { inScript, inPage, swap, HAN } from '../server/locale.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let strip = t => t;
-/** Not looked through: words for the models have both languages in them, and three files belong to this computer. */
-const LEFT = /^(server\/(agent\/words|ris|kg-queue|locale)\.mjs|web\/ris\.js)$/;
+/** Not looked through: words for the models have both languages in them, and private integrations belong to this computer. */
+const LEFT = /^(server\/(agent\/words|ris|picks|kg-queue|research|locale)\.mjs|web\/(?:ris|picks|research|research-data|research-proof)\.js)$/;
 const files = [...['web', 'server', 'server/agent'].flatMap(d => (fs.existsSync(path.join(ROOT, d)) ? fs.readdirSync(path.join(ROOT, d)).map(f => `${d}/${f}`) : [])), 'web/index.html'].filter((f, i, l) => /\.(js|mjs|html)$/.test(f) && !LEFT.test(f) && l.indexOf(f) === i);
 /** @returns {{missing: {key: string, file: string, slots: string[]}[], unused: string[], wrong: string[]}} */
 export function check(lang = 'en', { all = false } = {}) {
@@ -22,6 +22,7 @@ export function check(lang = 'en', { all = false } = {}) {
     if (f.startsWith('web/') && HAN.test(code)) try { const out = swap(f, code, dict); if (!f.endsWith('.html')) parse(out, { ecmaVersion: 'latest', sourceType: 'module' }); } catch (e) { wrong.push(`${f}: ${e.message}`); }
   }
   for (const [k, v] of Object.entries(dict)) if (typeof v === 'string') { const key = k.replace(/@[\w/-]+\.\w+$/, ''); if (HAN.test(v)) wrong.push(`Chinese is left: ${k}`); if (slots(v).split(',').some(s => s && !slots(key).split(',').includes(s))) wrong.push(`{…} does not fit: ${k}`); }
+  for (const [l, d] of Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'locales/mac.json'), 'utf8')))) for (const [k, v] of Object.entries(d)) { if (!used.has(k)) wrong.push(`locales/mac.json, ${l}: not in use: ${k}`); if (l !== 'zh' && HAN.test(v)) wrong.push(`locales/mac.json: Chinese is left: ${k}`); }
   return { missing: [...missing.values()], unused: Object.keys(dict).filter(k => !used.has(k)), wrong };
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

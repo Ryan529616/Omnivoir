@@ -26,17 +26,21 @@ export function stamp(marks) {
 const open = data => pdfjs.getDocument({ data, isEvalSupported: false, enableXfa: false });
 const ours = a => a.subtype === 'Highlight' && a.titleObj?.str === NAME;
 
+/** Hands the marks to pdf.js, which writes them when it saves. */
+export function highlight(pdf, marks) {
+  marks.forEach((m, i) => {
+    const rects = strips(m.rects), box = [0, 1, 2, 3].map(k => Math[k < 2 ? 'min' : 'max'](...rects.map(r => r[k])));
+    pdf.annotationStorage.setValue(`pdfjs_internal_editor_${i}`, { annotationType: pdfjs.AnnotationEditorType.HIGHLIGHT, pageIndex: m.page - 1, color: COLORS[m.color], opacity: 1, thickness: 12, rotation: 0, user: NAME, rect: box, structTreeParentId: null,
+      quadPoints: rects.flatMap(([x0, y0, x1, y1]) => [x0, y1, x1, y1, x0, y0, x1, y0]), outlines: rects.map(([x0, y0, x1, y1]) => [x0, y0, x1, y0, x1, y1, x0, y1]), ...(m.note && { popup: { contents: m.note, rect: [box[2] + 6, box[3] - 90, box[2] + 206, box[3]] } }) });
+  });
+}
+
 /** The original with these marks, as bytes. Checked by opening it again before anyone gets it. */
 export async function withMarks(bytes, sha256, marks) {
   if (!marks.length) return bytes;
   const task = open(bytes.slice()); let out;
   try {
-    const pdf = await task.promise;
-    marks.forEach((m, i) => {
-      const rects = strips(m.rects), box = [0, 1, 2, 3].map(k => Math[k < 2 ? 'min' : 'max'](...rects.map(r => r[k])));
-      pdf.annotationStorage.setValue(`pdfjs_internal_editor_${i}`, { annotationType: pdfjs.AnnotationEditorType.HIGHLIGHT, pageIndex: m.page - 1, color: COLORS[m.color], opacity: 1, thickness: 12, rotation: 0, user: NAME, rect: box, structTreeParentId: null,
-        quadPoints: rects.flatMap(([x0, y0, x1, y1]) => [x0, y1, x1, y1, x0, y0, x1, y0]), outlines: rects.map(([x0, y0, x1, y1]) => [x0, y0, x1, y0, x1, y1, x0, y1]), ...(m.note && { popup: { contents: m.note, rect: [box[2] + 6, box[3] - 90, box[2] + 206, box[3]] } }) });
-    });
+    const pdf = await task.promise; highlight(pdf, marks);
     const saved = await pdf.saveDocument(), end = new TextEncoder().encode(`\n%KG-Reader original=${bytes.length} sha256=${sha256}\n`);
     out = new Uint8Array(saved.length + end.length); out.set(saved); out.set(end, saved.length);
   } catch (e) { console.warn(e); throw new SaveError(e?.name === 'PasswordException' ? '這份 PDF 有密碼保護，畫線存不進去。' : '這份 PDF 的結構比較特別，畫線存不進去。'); }

@@ -1,0 +1,30 @@
+{
+ "zh": {
+  "在系統匣的 KG Reader 圖示上按右鍵選「結束」，再打開一次。": "在 Dock 的 KG Reader 圖示上按右鍵選「結束」，再打開一次。",
+  "複製指令，打開 PowerShell": "複製指令，打開終端機",
+  "在打開的視窗按右鍵貼上，再按 Enter。": "在打開的視窗按 ⌘V 貼上，再按 Enter。",
+  "例如 D:\\Notes": "例如 /Users/你的名字/Documents/Notes",
+  "例如 D:\\論文": "例如 /Users/你的名字/Documents/論文",
+  "例如 E:\\備份\\KG Reader": "例如 /Volumes/備份/KG Reader",
+  "請填完整的資料夾位置，例如 E:\\備份\\KG Reader。": "請填完整的資料夾位置，例如 /Volumes/備份/KG Reader。",
+  "請寫完整的路徑，例如 D:\\Notes。": "請寫完整的路徑，例如 /Users/你的名字/Documents/Notes。",
+  "關掉視窗後，KG Reader 會留在系統匣，再打開比較快。要完全結束，在系統匣圖示上按右鍵選「結束」。": "關掉所有視窗後，KG Reader 還留在 Dock，再打開比較快。要完全結束就按 ⌘Q。",
+  "登入 Windows 時先待命": "登入 Mac 時先待命",
+  "只在系統匣放一個圖示，打開視窗時才會載入其他東西。": "只在 Dock 放一個圖示，打開視窗時才會載入其他東西。",
+  "按「加檔案」一次選好幾份，或從檔案總管拖進來。「未分類」裡的檔案，拖到工作區的名稱上就放進去。": "按「加檔案」一次選好幾份，或從Finder拖進來。「未分類」裡的檔案，拖到工作區的名稱上就放進去。"
+ },
+ "en": {
+  "在系統匣的 KG Reader 圖示上按右鍵選「結束」，再打開一次。": "Right-click KG Reader in the Dock, choose “Quit”, and then open it again.",
+  "複製指令，打開 PowerShell": "Copy command and open Terminal",
+  "在打開的視窗按右鍵貼上，再按 Enter。": "Press ⌘V in the window that opens, and then press Enter. ",
+  "例如 D:\\Notes": "For example, /Users/you/Documents/Notes",
+  "例如 D:\\論文": "For example, /Users/you/Documents/Papers",
+  "例如 E:\\備份\\KG Reader": "For example, /Volumes/Backup/KG Reader",
+  "請填完整的資料夾位置，例如 E:\\備份\\KG Reader。": "Enter the full folder path, for example /Volumes/Backup/KG Reader.",
+  "請寫完整的路徑，例如 D:\\Notes。": "Enter the full path, for example /Users/you/Documents/Notes.",
+  "關掉視窗後，KG Reader 會留在系統匣，再打開比較快。要完全結束，在系統匣圖示上按右鍵選「結束」。": "KG Reader stays in the Dock after you close its windows, so it reopens faster. To quit completely, press ⌘Q.",
+  "登入 Windows 時先待命": "Start in the background when you log in to your Mac",
+  "只在系統匣放一個圖示，打開視窗時才會載入其他東西。": "Only the Dock icon appears. Everything else loads when you open a window.",
+  "按「加檔案」一次選好幾份，或從檔案總管拖進來。「未分類」裡的檔案，拖到工作區的名稱上就放進去。": "Select “Add files” to choose several at once, or drag them in from Finder. To add a file from “Unfiled”, drop it on the name of a workspace."
+ }
+}

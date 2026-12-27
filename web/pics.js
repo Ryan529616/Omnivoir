@@ -1,5 +1,6 @@
 // Small pictures for the start page: the first page of a file, and the page its reader stopped at, with their own boxes and highlights on it.
 // They stay in the browser's own storage on this computer, next to the list of recent files, and go when a file leaves that list.
+import { has } from './prefs.js';
 const COVER = 200, PAGE = 1000; // widths in pixels
 const open = () => new Promise((ok, no) => { const r = indexedDB.open('kgr-pics', 1); r.onupgradeneeded = () => { for (const s of ['cover', 'page']) r.result.createObjectStore(s, { keyPath: 'sha' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function run(names, mode, fn) {
@@ -17,7 +18,7 @@ export async function page(sha) {
 }
 export async function drop(sha) { URL.revokeObjectURL(covers.get(sha)); covers.delete(sha); await run(['cover', 'page'], 'readwrite', t => { t.objectStore('cover').delete(sha); t.objectStore('page').delete(sha); }).catch(() => { }); }
 
-const small = (cv, width) => { const k = Math.min(1, width / cv.width), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(cv.width * k)); o.height = Math.max(1, Math.round(cv.height * k)); const c = o.getContext('2d'); c.imageSmoothingQuality = 'high'; c.fillStyle = '#fff'; c.fillRect(0, 0, o.width, o.height); c.drawImage(cv, 0, 0, o.width, o.height); return new Promise(ok => o.toBlob(ok, 'image/webp', 0.84)); };
+const small = (cv, width) => { const k = Math.min(1, width / cv.width), o = document.createElement('canvas'); o.width = Math.max(1, Math.round(cv.width * k)); o.height = Math.max(1, Math.round(cv.height * k)); const c = o.getContext('2d'); c.imageSmoothingQuality = 'high'; c.fillStyle = '#fff'; c.fillRect(0, 0, o.width, o.height); c.drawImage(cv, 0, 0, o.width, o.height); return new Promise(ok => o.toBlob(ok, has.mac ? 'image/jpeg' : 'image/webp', 0.84)); }; // WebKit has no WebP to write and would make a PNG, many times the size
 async function drawn(pg, width) { const cv = document.createElement('canvas'); await pg.render(cv, width / pg.w / (window.devicePixelRatio || 1)).done; return cv; }
 /** A title from inside the file is used only when it reads like one: many hold the name of a template or of a Word file. */
 export function heading(t, name = '') {

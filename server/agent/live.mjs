@@ -40,7 +40,7 @@ class Turn {
   constructor(h) { this.h = h; this.text = ''; this.steps = []; this.open = new Map(); }
   delta(s) { if (s) { this.text += s; this.h.onDelta?.(s); } }
   remark() { const said = this.text.trim(); this.text = ''; if (said) { this.steps.push({ said: clip(said, 600) }); this.h.onStep?.({ said: clip(said, 600) }); } }
-  tool(id, name, what) { this.remark(); const s = { id, tool: name, what }; this.open.set(id, s); this.steps.push(s); this.h.onStep?.(s); }
+  tool(id, name, what, given) { this.remark(); this.h.onUse?.(given); const s = { id, tool: name, what }; this.open.set(id, s); this.steps.push(s); this.h.onStep?.(s); }
   done(id, ok) { const s = this.open.get(id); if (s && s.ok === undefined) { s.ok = ok; this.h.onStep?.(s); } }
   record() { return this.steps.slice(-60).map(({ id, ...s }) => s); }
 }
@@ -72,7 +72,7 @@ class ClaudeLive {
         if (j.parent_tool_use_id) return; // inside a sub-agent
         if (j.type === 'system' && j.subtype === 'init') model = j.model;
         else if (j.type === 'stream_event') { const e = j.event || {}; if (e.type === 'message_start') turn.remark(); else if (e.delta?.type === 'text_delta') turn.delta(e.delta.text); }
-        else if (j.type === 'assistant') { for (const b of j.message?.content || []) if (b.type === 'tool_use' && b.name !== 'StructuredOutput') turn.tool(b.id, toolName(b.name), about(b.input)); }
+        else if (j.type === 'assistant') { for (const b of j.message?.content || []) if (b.type === 'tool_use' && b.name !== 'StructuredOutput') turn.tool(b.id, toolName(b.name), about(b.input), b.input); }
         else if (j.type === 'user') { for (const b of Array.isArray(j.message?.content) ? j.message.content : []) if (b.type === 'tool_result') turn.done(b.tool_use_id, !b.is_error); }
         else if (j.type === 'result') {
           if (j.is_error) return reject(t.fail([j.result, ...(j.errors || []), j.api_error_status, j.subtype, t.err].filter(Boolean).join('\n')));
@@ -119,7 +119,7 @@ class CodexLive {
         if (j.id !== undefined) return request(j);
         const p = j.params || {}, i = p.item || {}; if (this.id && p.threadId && p.threadId !== this.id) return; // a sub-agent's thread
         if (j.method === 'serverRequest/resolved') return waits.get(p.requestId)?.abort();
-        if (j.method === 'item/started') { if (i.type === 'agentMessage') turn.remark(); else if (step[i.type]) { if (i.changes) files.set(i.id, i.changes); turn.tool(i.id, step[i.type](i), what(i)); } }
+        if (j.method === 'item/started') { if (i.type === 'agentMessage') turn.remark(); else if (step[i.type]) { if (i.changes) files.set(i.id, i.changes); turn.tool(i.id, step[i.type](i), what(i), i); } }
         if (j.method === 'item/agentMessage/delta') turn.delta(p.delta);
         if (j.method === 'item/completed') { if (i.type === 'agentMessage') last = i.text || last; else turn.done(i.id, !/failed|declined/.test(i.status || '')); }
         if (j.method === 'thread/tokenUsage/updated') usage = p.tokenUsage?.last;
@@ -166,7 +166,7 @@ class GeminiLive {
     const say = blocks => new Promise((ok, no) => {
       acp.onNews = u => {
         if (u.sessionUpdate === 'agent_message_chunk' && u.content?.text) { if (turn.text && u.messageId !== part) turn.remark(); part = u.messageId; turn.delta(u.content.text); if (o.schema && complete(turn.text, o.schema)) setTimeout(ok, GRACE); }
-        else if (u.sessionUpdate === 'tool_call') turn.tool(u.toolCallId, name(u), what(u));
+        else if (u.sessionUpdate === 'tool_call') turn.tool(u.toolCallId, name(u), what(u), given(u));
         else if (u.sessionUpdate === 'tool_call_update' && /^(completed|failed)$/.test(u.status)) turn.done(u.toolCallId, u.status === 'completed');
       };
       acp.prompt(blocks).then(ok, no);
@@ -196,6 +196,7 @@ process.on('exit', () => { for (const { agent } of lives.values()) agent.talk.p.
  * @param {object} o
  * @param {string} [o.key]      conversation; without it the process ends after this answer and nothing is kept
  * @param {string} [o.resume]   the agent's own session id from an earlier question
+ * @param {(given:object)=>void} [o.onUse]  what each tool was called with, in full
  * @param {(known:boolean)=>object[]} o.content  what to send; `known` is true when the agent still has the earlier part of the conversation
  * @param {(info:{tool:string,why:string,detail:string,own:boolean,always:boolean}, cancelled:AbortSignal)=>Promise<'yes'|'no'|'always'>} o.onAsk
  */
@@ -223,6 +224,6 @@ export async function runOpen(o) {
     end();
     // the agent no longer has that session: start over with everything
     if (o.resume && !warm && (e.code === 'resume' || /no conversation found|session.{0,40}not found|no rollout found/i.test(e.detail || ''))) return runOpen({ ...o, resume: undefined });
-    throw e;
+    e.session ??= agent.id; throw e; // what was begun can be gone on with
   }
 }

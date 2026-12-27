@@ -7,32 +7,36 @@ const LAYERS = ['hl', 'tl', 'an', 'ov'];
 /**
  * @param {HTMLElement} vp    the scrolling window
  * @param {HTMLElement} host  holds the pages
- * @param {{paint:(n:number,p:object)=>void, links:(n:number,p:object)=>void, moved:()=>void, failed:()=>void}} on
+ * @param {{paint:(n:number,p:object)=>void, links:(n:number,p:object)=>void, moved:()=>void, failed:()=>void, around?:(n:number,w:number,h:number)=>object, placed?:(n:number,b:object)=>void, gone?:(n:number)=>void, begin?:(d:object)=>void}} on
+ *   `around` says how much room a page needs for what stands next to it, at scale 1: {side, t, b: beside, above and below it, low: how far what is beside it goes on below its end}
  * @param {{two:boolean, cover:boolean, across:boolean}} look  two pages side by side, the first one alone like the cover of a book, turning sideways
  */
 export function pageView(vp, host, on, look = {}) {
-  let doc = null, dims = [], box = [], rows = [], zoom = 'fit', page = 1, crisp = 0, epoch = 0, running = 0; // rows: {a, z: first and last page, at, end: where its window starts and stops, top, low: its upper and lower edge}
+  let doc = null, dims = [], box = [], rows = [], zoom = 'fit', page = 1, crisp = 0, epoch = 0, running = 0, sent = null; // sent: the page the reader was sent to, and where the window stood then; rows: {a, z: first and last page, at, end: where its window starts and stops, top, low: its upper and lower edge}
   const live = new Map(); // page number → {n, el, hl, tl, an, ov, pg, drawn, job}
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const NONE = { side: 0, t: 0, b: 0, low: 0 }, pad = n => on.around?.(n, ...dims[n - 1]) || NONE;
   const cols = () => (look.two && dims.length > 1 ? 2 : 1), rowNo = n => (cols() < 2 ? n - 1 : look.cover ? n >> 1 : (n - 1) >> 1);
   /** Pages of one row share a scale; a page that stands alone among pairs is as large as the others. */
   const scaleOf = n => {
-    if (typeof zoom === 'number') return zoom; const k = cols(), a = k < 2 ? n : look.cover ? Math.max(1, n & ~1) : ((n - 1) & ~1) + 1, one = i => doc?.same || dims[i - 1], l = one(a), r = k > 1 && !(look.cover && a === 1) && a < dims.length ? one(a + 1) : l;
-    const across = (vp.clientWidth - PAD * 2 - (k - 1) * SPINE) / (k > 1 ? l[0] + r[0] : l[0]), down = (vp.clientHeight - PAD * 2) / Math.max(l[1], r[1]); return clamp(zoom === 'fit' ? across : Math.min(across, down), 0.1, doc?.fit || 4);
+    if (typeof zoom === 'number') return zoom; const k = cols(), a = k < 2 ? n : look.cover ? Math.max(1, n & ~1) : ((n - 1) & ~1) + 1, one = i => doc?.same || dims[i - 1], l = one(a), two = k > 1 && !(look.cover && a === 1) && a < dims.length, r = two ? one(a + 1) : l, sides = pad(a).side + (two ? pad(a + 1).side : 0);
+    const across = (vp.clientWidth - PAD * 2 - (k - 1) * SPINE) / ((k > 1 ? l[0] + r[0] : l[0]) + sides), down = (vp.clientHeight - PAD * 2) / Math.max(l[1], r[1]); return clamp(zoom === 'fit' ? across : Math.min(across, down), 0.1, doc?.fit || 4);
   };
 
   function layout() {
-    const W = vp.clientWidth, H = vp.clientHeight, k = cols(); rows = []; box = dims.map(([w, h], i) => { const s = scaleOf(i + 1); return { s, w: w * s, h: h * s }; });
-    for (let n = 1; n <= box.length;) { const z = k > 1 && !(look.cover && n === 1) ? Math.min(n + 1, box.length) : n, l = box.slice(n - 1, z); rows.push({ a: n, z, w: l.reduce((s, b) => s + b.w, (l.length - 1) * SPINE), h: Math.max(...l.map(b => b.h)) }); n = z + 1; }
+    const W = vp.clientWidth, H = vp.clientHeight, k = cols(); rows = []; box = dims.map(([w, h], i) => { const s = scaleOf(i + 1), p = pad(i + 1); return { s, w: w * s, h: h * s, side: p.side * s, t: p.t * s, b: p.b * s, low: p.low * s }; });
+    for (let n = 1; n <= box.length;) { const z = k > 1 && !(look.cover && n === 1) ? Math.min(n + 1, box.length) : n, l = box.slice(n - 1, z), most = f => Math.max(...l.map(f)), up = most(b => b.t); rows.push({ a: n, z, w: l.reduce((s, b) => s + b.w + b.side, (l.length - 1) * SPINE), up, pg: most(b => b.h), after: most(b => b.b) > 0, h: up + most(b => b.h + Math.max(b.b, b.low)) }); n = z + 1; }
     // a page alone among pairs keeps its side: the cover on the right, a last left page on the left
     const lone = r => (k > 1 && r.a === r.z && rows.length > 1 ? (box[r.a - 1].w + SPINE) / 2 * (look.cover && r.a === 1 ? 1 : -1) : 0);
+    // what stands beside a page is on its outer side: left of a left page, right of all others
+    const set = (r, x) => { for (let n = r.a; n <= r.z; n++) { const b = box[n - 1]; b.left = k > 1 && (r.a < r.z ? n === r.a : rows.length > 1 && !(look.cover && r.a === 1)); b.x = x += b.left ? b.side : 0; b.y = r.top + r.up; x += b.w + (b.left ? 0 : b.side) + SPINE; } };
     if (look.across) {
-      let x = 0; for (const r of rows) { const cell = Math.max(W, r.w + PAD * 2); Object.assign(r, { at: x, end: x + cell, top: Math.max(PAD, (H - r.h) / 2) }); r.low = r.top + r.h; let px = x + (cell - r.w) / 2 + (cell >= r.w * 2 + SPINE ? lone(r) : 0); for (let n = r.a; n <= r.z; n++) { const b = box[n - 1]; b.x = px; b.y = r.top; px += b.w + SPINE; } x += cell; }
+      let x = 0; for (const r of rows) { const cell = Math.max(W, r.w + PAD * 2); Object.assign(r, { at: x, end: x + cell, top: Math.max(PAD, (H - r.h) / 2) }); r.low = r.top + r.h; set(r, x + (cell - r.w) / 2 + (cell >= r.w * 2 + SPINE ? lone(r) : 0)); x += cell; }
       host.style.width = x + 'px'; tall();
     } else {
       const wide = Math.max(W, ...rows.map(r => r.w + PAD * 2)); let y = PAD; for (const r of rows) { r.top = r.at = y; y += r.h + GAP; }
       y += PAD - GAP; const up = Math.max(0, (H - y) / 2); // a short document stands in the middle
-      for (const r of rows) { r.top = r.at += up; r.low = r.end = r.at + r.h; let x = (wide - r.w) / 2 + lone(r); for (let n = r.a; n <= r.z; n++) { const b = box[n - 1]; b.x = x; b.y = r.at; x += b.w + SPINE; } }
+      for (const r of rows) { r.top = r.at += up; r.low = r.end = r.at + r.h; set(r, (wide - r.w) / 2 + lone(r)); }
       host.style.width = wide + 'px'; host.style.height = Math.max(y, H) + 'px';
     }
     for (const p of live.values()) put(p);
@@ -41,7 +45,7 @@ export function pageView(vp, host, on, look = {}) {
   function tall() { const x = vp.scrollLeft, W = vp.clientWidth, seen = rows.filter(r => r.at < x + W - 1 && r.end > x + 1), h = Math.max(vp.clientHeight, ...seen.map(r => r.low + PAD)) + 'px'; if (host.style.height !== h) host.style.height = h; }
   function put(p) {
     const b = box[p.n - 1]; Object.assign(p.el.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
-    p.tl.firstChild?.scaleTo?.(b.s); if (p.pg) on.paint(p.n, p);
+    p.tl.firstChild?.scaleTo?.(b.s); if (p.pg) on.paint(p.n, p); on.placed?.(p.n, b);
   }
   /** Page and place in it (fractions) under a point given in window coordinates. */
   function under(x, y) {
@@ -51,6 +55,9 @@ export function pageView(vp, host, on, look = {}) {
   /** Index of the first row that ends after this place along the way. */
   function first(m) { let a = 0, z = rows.length - 1; while (a < z) { const k = (a + z) >> 1; if (rows[k].end > m) z = k; else a = k + 1; } return a; }
 
+  /** Whoever was sent to a page is there until the window moves, also when the one after it takes up more of the window. */
+  const send = n => { sent = look.across ? null : { n, y: vp.scrollTop }; };
+  function stays(from, size) { const r = sent && !look.across && rows[rowNo(sent.n)]; if (!r || Math.abs(from - sent.y) > 1 || Math.min(from + size, r.end) - Math.max(from, r.at) < 2) sent = null; return !!sent; }
   let asked = 0;
   const sync = () => { asked ||= requestAnimationFrame(() => { asked = 0; now(); }); };
   function now() {
@@ -59,10 +66,10 @@ export function pageView(vp, host, on, look = {}) {
     for (let i = first(from - more); i < rows.length && rows[i].at < from + size + more; i++) {
       const r = rows[i], seen = Math.min(from + size, r.end) - Math.max(from, r.at); for (let n = r.a; n <= r.z; n++) need.add(n); if (seen > best + 1) { best = seen; on1 = r; }
     }
-    if (goal !== null) for (let n = rows[goal].a; n <= rows[goal].z; n++) need.add(n); else if (on1 && (page < on1.a || page > on1.z)) page = on1.a; if (look.across && goal === null) tall();
-    if (!look.across && doc.kind === 'lesson' && from > 1 && from + size >= host.offsetHeight - 2) page = Math.max(page, rows.at(-1).a); // the last page may be too short to fill the window
+    if (goal !== null) for (let n = rows[goal].a; n <= rows[goal].z; n++) need.add(n); else if (stays(from, size)) { if (rowNo(page) !== rowNo(sent.n)) page = sent.n; } else if (on1 && (page < on1.a || page > on1.z)) page = on1.a; if (look.across && goal === null) tall();
+    if (!sent && !look.across && doc.kind === 'lesson' && from > 1 && from + size >= host.offsetHeight - 2) page = Math.max(page, rows.at(-1).a); // the last page may be too short to fill the window
     const held = getSelection().anchorNode;
-    for (const [n, p] of live) if (!need.has(n) && !(held && p.tl.contains(held))) { p.job?.cancel(); p.el.remove(); live.delete(n); }
+    for (const [n, p] of live) if (!need.has(n) && !(held && p.tl.contains(held))) { p.job?.cancel(); p.el.remove(); live.delete(n); on.gone?.(n); }
     for (const n of need) if (!live.has(n)) add(n);
     on.moved(page !== was); pump();
   }
@@ -100,28 +107,43 @@ export function pageView(vp, host, on, look = {}) {
   const where = () => { if (!doc) return null; const b = box[page - 1]; return { n: page, y: (vp.scrollTop - b.y) / b.h }; };
   /** Puts the window over a row (sideways), or moves it sideways only when the page would be out of sight. */
   function aside(n) { const b = box[n - 1], r = rows[rowNo(n)], W = vp.clientWidth, mid = b.x + b.w / 2; if (look.across && r.end - r.at <= W + 1) vp.scrollLeft = r.at; else if (mid < vp.scrollLeft || mid > vp.scrollLeft + W) vp.scrollLeft = b.x - PAD; if (look.across) tall(); }
-  function back(at) { if (!doc) return; stop(); const n = clamp(at.n, 1, box.length), b = box[n - 1], was = page; page = n; aside(n); vp.scrollTop = b.y + (at.y ?? 0) * b.h - (at.y === undefined ? 8 : 0); now(); if (page !== was) on.moved(true); }
+  function back(at) { if (!doc) return; stop(); const n = clamp(at.n, 1, box.length), b = box[n - 1], was = page, r = rows[rowNo(n)]; page = n; aside(n); vp.scrollTop = b.y + (at.y ?? 0) * b.h - (at.y === undefined ? 8 + (r.h + PAD <= vp.clientHeight ? r.up : 0) : 0); send(n); now(); if (page !== was) on.moved(true); }
   function hold(fn) { const at = where(); fn(); if (at) back(at); }
 
   /* turning over */
   let goal = null, late = 0, spun = 0, turned = 0, moved = 0; // goal: the row a turn is on its way to
   const stop = () => { goal = null; clearTimeout(late); }, still = matchMedia('(prefers-reduced-motion:reduce)');
+  /** Where turning over stops in a row: at its pages, and at what stands before and after them when the window does not hold it all. As places to scroll to. */
+  function stops(r) {
+    const H = vp.clientHeight, at = look.across ? r.top : r.at; if (!(r.up || r.after) || r.h + PAD <= H) return [at - 8];
+    const l = r.up ? [at - 8] : []; l.push(at + r.up - 8); if (r.after && r.low + 1 > l.at(-1) + H) l.push(Math.min(at + r.up + r.pg, r.low + PAD - H)); return l;
+  }
+  /** The next stop within the row in the window, or undefined. */
+  const within = d => { const r = rows[rowNo(page)], l = r ? stops(r) : []; return l.length > 1 && goal === null ? l[Math.max(0, l.findLastIndex(y => y <= vp.scrollTop + 2)) + d] : undefined; };
   /** One row on or back. Back over the upper edge of a long page (`low`) means its lower end. */
   function turn(d, low = false) {
-    if (!doc) return; const i = clamp((goal ?? rowNo(page)) + d, 0, rows.length - 1), r = rows[i]; if (!look.across) return back({ n: r.a });
+    if (!doc) return; const next = low ? undefined : within(d); if (next !== undefined) { vp.scrollTop = next; now(); return on.moved(true); }
+    const i = clamp((goal ?? rowNo(page)) + d, 0, rows.length - 1), r = rows[i];
+    if (!look.across) { const l = stops(r); if (l.length < 2) return back({ n: r.a }); if (i === rowNo(page)) return; stop(); page = r.a; aside(page); vp.scrollTop = l.at(d > 0 ? 0 : -1); now(); return on.moved(true); }
     if (goal === null && i === rowNo(page)) return; goal = i; page = r.a; clearTimeout(late); late = setTimeout(stop, 1200); const x = r.end - r.at <= vp.clientWidth + 1 ? r.at : d > 0 ? r.at : r.end - vp.clientWidth;
     host.style.height = Math.max(vp.clientHeight, parseFloat(host.style.height), r.low + PAD) + 'px'; vp.scrollTo({ left: x, top: low && d < 0 ? r.low + PAD - vp.clientHeight : 0, behavior: still.matches ? 'auto' : 'smooth' }); now(); on.moved(true);
   }
   /** How far the page in the window still goes on in this direction. */
   const room = dy => { const r = rows[goal ?? rowNo(page)]; return dy > 0 ? r.low + PAD - vp.scrollTop - vp.clientHeight : vp.scrollTop; };
+  /** A push on a touchpad is a stream of small steps that rolls on after the fingers have left. One stream does one thing: it scrolls the page, or it turns to another one. The program on a Mac says when fingers begin, and when it is a wheel instead (kgr-push); elsewhere a pause has to do. */
+  const flow = { last: -1e9, used: false, by: '', fresh: false };
+  addEventListener('kgr-push', e => { flow.by = e.detail; flow.fresh = true; });
+  const smooth = e => { const a = Math.abs(e.wheelDeltaY || e.wheelDeltaX || 0), b = Math.abs(e.deltaY || e.deltaX); return !e.deltaMode && !!a && (a % 120 > 0 || a === Math.round(b * 3)); }; // a wheel with notches counts them in 120
+  function again(e) { const gap = e.timeStamp - flow.last; flow.last = e.timeStamp; if (flow.by ? flow.fresh : gap > 120) { flow.used = false; spun = 0; } flow.fresh = false; return !flow.used; }
   vp.addEventListener('wheel', e => {
-    if (!doc || !look.across || e.ctrlKey || e.defaultPrevented) return; const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = sideways ? e.deltaX : e.deltaY, r = rows[goal ?? rowNo(page)], t = performance.now(); if (!d) return;
-    const left = sideways ? (d > 0 ? r.end - vp.scrollLeft - vp.clientWidth : vp.scrollLeft - r.at) : room(d); if (goal === null && left > 1) { moved = t; spun = 0; return; } // the page itself goes on
-    e.preventDefault(); if (t - moved < 250 || t - turned < 220) return; // the end of a long page is not run over, and one push is one page
-    spun = Math.sign(spun) === Math.sign(d) ? spun + d : d; if (Math.abs(spun) * (e.deltaMode ? 40 : 1) < 40) return; spun = 0; turned = t; turn(Math.sign(d), !sideways);
+    if (!doc || !look.across || e.ctrlKey || e.defaultPrevented) return; const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = sideways ? e.deltaX : e.deltaY, r = rows[goal ?? rowNo(page)], t = performance.now(); if (!d) return; const pad = flow.by ? flow.by === 'fingers' : smooth(e), may = !pad || again(e);
+    const left = sideways ? (d > 0 ? r.end - vp.scrollLeft - vp.clientWidth : vp.scrollLeft - r.at) : room(d); if (goal === null && left > 1) { moved = t; spun = 0; flow.used = pad; return; } // the page itself goes on
+    if (e.cancelable) e.preventDefault(); if (pad ? !may : t - moved < 250 || t - turned < 220) return; // the end of a long page is not run over, and one push is one page
+    spun = Math.sign(spun) === Math.sign(d) ? spun + d : d; if (flow.by !== 'wheel' && Math.abs(spun) * (e.deltaMode ? 40 : 1) < 40) return; spun = 0; turned = t; flow.used = pad; turn(Math.sign(d), !sideways);
   }, { passive: false });
   /** Let go between two rows: the nearer one comes into the window. */
-  vp.addEventListener('scrollend', () => { stop(); if (!doc || !look.across) return; const x = vp.scrollLeft, W = vp.clientWidth, r = rows[rowNo(page)]; if (r.end - r.at <= W + 1 ? Math.abs(x - r.at) > 1 : x < r.at - 1 || x > r.end - W + 1) vp.scrollTo({ left: clamp(x, r.at, r.end - W), behavior: still.matches ? 'auto' : 'smooth' }); now(); });
+  const settled = () => { stop(); if (!doc || !look.across) return; const x = vp.scrollLeft, W = vp.clientWidth, r = rows[rowNo(page)]; if (r.end - r.at <= W + 1 ? Math.abs(x - r.at) > 1 : x < r.at - 1 || x > r.end - W + 1) vp.scrollTo({ left: clamp(x, r.at, r.end - W), behavior: still.matches ? 'auto' : 'smooth' }); now(); };
+  if ('onscrollend' in window) vp.addEventListener('scrollend', settled); else { let t = 0; vp.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(settled, 140); }, { passive: true }); } // Safari has scrollend only since 26.2
 
   vp.addEventListener('scroll', sync, { passive: true });
   let size = '';
@@ -130,7 +152,7 @@ export function pageView(vp, host, on, look = {}) {
     live, where, back, scaleOf, under,
     get page() { return page; }, get zoom() { return zoom; }, get scale() { return box[page - 1]?.s || 1; }, turn,
     /** The last page in the window's row, and whether there is another row in a direction. */
-    get last() { return rows[rowNo(page)]?.z || page; }, more: d => { const i = rowNo(page) + d; return i >= 0 && i < rows.length; },
+    get last() { return rows[rowNo(page)]?.z || page; }, more: d => { const i = rowNo(page) + d; return (i >= 0 && i < rows.length) || within(d) !== undefined; },
     /** Scroll by so many pixels; sideways, where the page ends the next one comes. */
     by(dy, smooth) { if (!doc) return; if (look.across && (goal !== null || room(dy) <= 1)) return turn(Math.sign(dy), true); vp.scrollBy({ top: dy, behavior: smooth ? 'smooth' : 'auto' }); },
     /** The page the reader is at, of the two in the window. */
@@ -145,10 +167,14 @@ export function pageView(vp, host, on, look = {}) {
       try { one = await d.page(1); here = n > 1 && await d.page(n).catch(() => null); } catch (e) { if (my === epoch) throw e; return; }
       if (my !== epoch) return; // from here on without waiting, so nobody sees pages and places of two files mixed
       for (const p of live.values()) { p.job?.cancel(); p.el.remove(); } live.clear(); host.dataset.doc = d.kind; host.dataset.ed = d.set?.kind || '';
-      doc = d; zoom = z; page = n; dims = d.sizes || Array.from({ length: d.pages }, () => [one.w, one.h]);
+      doc = d; zoom = z; page = n; sent = null; dims = d.sizes || Array.from({ length: d.pages }, () => [one.w, one.h]);
       if (here) dims[n - 1] = [here.w, here.h];
-      size = `${vp.clientWidth}x${vp.clientHeight}`; layout(); back(at); if (!d.sizes) measure(d, my);
+      on.begin?.(d); size = `${vp.clientWidth}x${vp.clientHeight}`; layout(); back(at); if (!d.sizes) measure(d, my);
     },
+    /** What stands around the pages has changed. The page that is being read stays where it is. */
+    relay() { if (doc) hold(layout); },
+    /** The place of a page, while the file is open: {x, y, w, h, s}. */
+    boxOf: n => (doc && box[n - 1]) || null,
     /** A page got longer or shorter at the bottom of what is seen; nothing above that moves. */
     async regrow(n) { const my = epoch, pg = await doc.page(n); if (my !== epoch) return; dims[n - 1] = [pg.w, pg.h]; const y = vp.scrollTop; layout(); vp.scrollTop = y; now(); },
     clear() { epoch++; for (const p of live.values()) { p.job?.cancel(); p.el.remove(); } live.clear(); doc = null; },
@@ -168,8 +194,10 @@ export function pageView(vp, host, on, look = {}) {
       stop(); page = n; if (look.across) aside(n);
       vp.scrollTop = block === 'top' ? top - 24 : top - Math.max(24, (vp.clientHeight - v.h) / 2);
       if (left < vp.scrollLeft || left + v.w > vp.scrollLeft + vp.clientWidth) vp.scrollLeft = left - Math.max(16, (vp.clientWidth - v.w) / 2);
-      now();
+      send(n); now();
     },
+    /** Something that belongs to this page was brought into the window. */
+    arrived(n) { if (!doc) return; const was = page; page = n; send(n); now(); if (page !== was) on.moved(true); },
     repaint(n) { if (doc) for (const p of live.values()) if (p.pg && (!n || p.n === n)) on.paint(p.n, p); },
     at: el => live.get(+el?.closest?.('.pg')?.dataset.n) || null,
   };

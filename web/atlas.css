@@ -1,0 +1,83 @@
+#dsTool,#pKnowledge{--green:light-dark(#08685c,#63d7bf);--gold:light-dark(#955310,#ffc77d);--violet:light-dark(#6344aa,#c6a8ff)}
+#dsTool{height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--panel)}
+#dsTool .ka-bar,#dsTool .kx-bar{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:13px 17px;background:var(--card);border-bottom:1px solid var(--rule)}
+#dsTool .ka-bar input:not([type=checkbox]){margin:0;flex:1 1 160px;padding:7px 12px}
+#discovery select{font-size:14px;background:var(--card);padding:7px 9px;border:1px solid var(--rule);border-radius:8px;max-width:100%}
+.ka-body{display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(260px,27%)}
+.ka-stage{position:relative;min-height:0;background-image:radial-gradient(color-mix(in srgb,var(--dim) 24%,transparent) .8px,transparent .9px);background-size:17px 17px}
+#kaSvg{width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none}
+#kaSvg:active{cursor:grabbing}
+#kaTip path{fill:var(--dim)}
+.ka-line{stroke:var(--rule);fill:none;stroke-width:1.5}
+.ka-line.lit{stroke:color-mix(in srgb,var(--acc) 56%,var(--rule))}
+.ka-line.dash{stroke:var(--dim);stroke-dasharray:6 5}
+.ka-line.path{stroke:var(--gold);stroke-width:3}
+.ka-node,.ka-tag{--tone:var(--acc)}
+.ka-node.term,.ka-tag.term{--tone:var(--green)}
+.ka-node.query,.ka-tag.query{--tone:var(--gold)}
+.ka-node.fact,.ka-tag.fact{--tone:var(--violet)}
+.ka-node.rec,.ka-tag.rec{--tone:var(--dim)}
+.ka-node{cursor:pointer;outline:none}
+.ka-node rect{fill:color-mix(in srgb,var(--tone) 6%,var(--card));stroke:var(--tone);stroke-width:1.2}
+.ka-node.rec rect{stroke-dasharray:5 3}
+.ka-node:hover rect,.ka-node:focus rect,.ka-node.path rect{stroke-width:3}
+.ka-node text{text-anchor:middle;font:600 13px var(--ui);fill:var(--ink);pointer-events:none}
+.ka-node .ka-type{fill:var(--tone);font:11px var(--ui);letter-spacing:.04em}
+.ka-node.chosen rect{fill:var(--tone)}
+.ka-node.chosen text{fill:var(--on)}
+.ka-corner{position:absolute;inset:auto 12px 12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;gap:5px}
+.ka-corner span{font:12px Consolas,monospace;color:var(--dim);background:var(--panel)}
+.ka-corner>div{pointer-events:auto;display:flex;gap:4px}
+#kaHits{position:absolute;top:4px;left:4%;width:min(90%,440px);max-height:70%;overflow:auto;background:var(--card);border:1px solid var(--rule);padding:6px;border-radius:12px;box-shadow:var(--lift)}
+#kaHits button,#kaDetail .ka-link,#pKnowledge .ks-rec{width:100%;justify-content:space-between;white-space:normal;text-align:left;padding:6px 8px;overflow-wrap:anywhere}
+#kaDetail{background:var(--card);border-left:1px solid var(--rule);padding:22px 18px;overflow:auto;overflow-wrap:anywhere}
+#kaDetail .ka-tag{display:flex;justify-content:space-between;align-items:center;color:var(--tone);font-size:13px;font-weight:600}
+#kaDetail h2{font:600 23px/1.25 var(--book)}
+#kaDetail h3,#pKnowledge h3{margin:21px 0 6px;border-top:1px solid var(--rule);padding-top:14px;font-size:14px}
+#kaDetail article,#pKnowledge article,#dsReview article{padding:11px 0;border-bottom:1px solid var(--hair)}
+#kaDetail .ka-link small{color:var(--ds-teal);flex-shrink:0}
+#kaDetail .ka-link{justify-content:flex-start;gap:10px}
+#dsFocus .ds-types{margin:12px 0;color:var(--dim)}
+.ds-types summary{cursor:pointer;font-size:13px}
+.ds-types .ds-row{margin:9px 0}
+#discovery .ka-providers button{min-height:27px;color:var(--acc);padding:0 6px}
+#discovery .ds-conflict{background:var(--wash);color:var(--warn)}
+#discovery .kx{display:flex;flex-direction:column;min-height:0;height:100%}
+#dsTool .kx-bar h2{margin:0;font-size:18px}
+#dsTool .kx-bar:last-child{border-block:1px solid var(--rule);justify-content:flex-end}
+#dsTool .kx-status{flex:1 1 200px;color:var(--green);overflow-wrap:anywhere}
+.kx-scroll{flex:1;overflow:auto;padding:24px max(20px,calc((100% - 790px)/2))}
+.kx-source{overflow-wrap:anywhere}
+.kx-source label{display:inline-flex;align-items:center;gap:7px;margin:0 18px 12px 0}
+#dsTool .kx-source label input{width:min(220px,42vw);margin:0}
+#kxList{font-weight:600}
+.kx-row{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;margin-top:15px;overflow-wrap:anywhere}
+.kx-row label{display:flex;gap:10px;align-items:center;font-weight:600;margin-bottom:12px}
+.kx-row label small{margin-left:auto;flex-shrink:0}
+#discovery .kx-row small.fg{color:var(--warn)}
+#dsTool .kx-row .ds-row input{flex:1 1 180px;width:auto;margin:0}
+.kx-row textarea{font-size:15px}
+.kx-row blockquote{font-family:var(--book)}
+#side .tabs{overflow-x:auto;flex-shrink:0}
+#side .tabs [role=tab]{padding-inline:7px;flex-shrink:0}
+#side #tKnowledge{color:var(--acc)}
+#side #pKnowledge{line-height:1.5;font-size:14px}
+#pKnowledge .ks-head,#pKnowledge .ds-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#pKnowledge .ks-head{justify-content:space-between;margin-bottom:9px}
+#pKnowledge .ks-head strong{font-size:17px}
+#pKnowledge .ds-chip{min-height:28px;border-radius:18px;background:var(--soft);color:var(--acc);white-space:normal;overflow-wrap:anywhere}
+#pKnowledge .ds-chip.hint{border:1px dashed var(--rule);background:transparent;color:var(--dim)}
+#pKnowledge p,#pKnowledge small{color:var(--dim);font-size:13px}
+#pKnowledge b{display:block}
+#pKnowledge button.ks-rec{color:var(--acc)}
+@media(max-width:860px){
+  .ka-body{grid-template-columns:1fr;grid-template-rows:minmax(240px,3fr) 2fr;overflow:auto}
+  #kaDetail{border-top:1px solid var(--rule)}
+  #dsTool .ka-bar{padding:8px;gap:4px}
+  #discovery .ds-head>strong{display:none}
+}
+@media(max-width:590px){#dsTool .ka-bar select{max-width:46%}.ka-corner span{font-size:10px}#dsTool .ka-bar input:not([type=checkbox]){flex-basis:90px}#discovery .ds-head>.ic{display:none}#dsTool .ka-bar button{padding:0 6px}}
+@media(max-width:1660px){:lang(en) header:has(#pager:not([hidden])) .tl1 span,:lang(en) header:has(#pager:not([hidden])) #bDiscover span{display:none}
+:lang(en) header:has(#pager:not([hidden])) .tl1,:lang(en) header:has(#pager:not([hidden])) #bDiscover{padding:0;width:34px;flex:none}}
+@media(max-width:980px){#side .tabs [role=tab]{font-size:13px;padding-inline:5px}}
+@media(max-width:430px){.ka-corner span{font-size:10px;max-width:105px}.ka-corner button{padding-inline:6px}}

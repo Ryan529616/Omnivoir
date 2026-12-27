@@ -119,7 +119,7 @@ export async function check(id, { kind, pdf = false, off = [] } = {}) {
     const at = 'sources.' + k; if (!KEY.test(k)) bad(at, '代號只能用英文、數字、連字號');
     if (!Object.hasOwn(SOURCES, s.kind)) { bad(at, `kind 要是 ${Object.keys(SOURCES).join('、')} 其中一種`); continue; }
     if (!s.title && !['syn', 'qa'].includes(s.kind)) bad(at, '少了 title');
-    if (s.kind === 'kg') { const p = seen[k] = kgPage(s.path); if (!p) bad(at, `${SOURCES.kg} 沒有這一頁：${s.path}`); else { if (p.status === 'needs-source') hint(at, `${SOURCES.kg} 這一頁還是空殼（needs-source），不能當依據`); if (s.status && s.status !== p.status) hint(at, `status 寫 ${s.status}，${SOURCES.kg} 現在是 ${p.status}`); } }
+    if (s.kind === 'kg') { const p = seen[k] = kgPage(s.path); if (!p) { if (config.notes.folder) bad(at, `${SOURCES.kg} 沒有這一頁：${s.path}`); else hint(at, `這台電腦沒有 ${SOURCES.kg}，這個出處沒有核對：${s.path}`); } else { if (p.status === 'needs-source') hint(at, `${SOURCES.kg} 這一頁還是空殼（needs-source），不能當依據`); if (s.status && s.status !== p.status) hint(at, `status 寫 ${s.status}，${SOURCES.kg} 現在是 ${p.status}`); } }
     if (wide(s.short || s.title) > 34 && !['sim', 'syn', 'qa'].includes(s.kind)) hint(at, '名稱太長，頁邊每一段都會出現。加一個 short，例如「課本 §10.6」');
     if (s.kind === 'ext' && !/^https?:\/\//.test(s.url || '')) hint(at, '外部來源最好附網址');
     if (s.kind === 'doc' && !s.path) hint(at, '沒有 path，檢查不了引文；閱讀器裡也只能從最近開過的檔案找');
@@ -214,9 +214,13 @@ function plotCheck(g, cx, bad) {
 }
 
 /* ---------- for the reader ---------- */
+export function ids() { try { return fs.readdirSync(home(), { withFileTypes: true }).filter(e => e.isDirectory() && ID.test(e.name)).map(e => e.name); } catch { return []; } }
+/** How much of a lesson there is, also while the agent is still writing it. */
+export function glance(id) {
+  try { const { base, eds } = raw(id); return { id, title: base.title || {}, facts: many(base.facts).length, kinds: Object.fromEntries(Object.entries(eds).map(([k, ed]) => [k, many(ed.blocks).length])) }; } catch { return { id, title: {}, facts: 0, kinds: {} }; }
+}
 export function list() {
-  let names; try { names = fs.readdirSync(home(), { withFileTypes: true }).filter(e => e.isDirectory() && ID.test(e.name)).map(e => e.name); } catch { return []; }
-  return names.map(id => {
+  return ids().map(id => {
     try { const { base, fixed, stamp, eds } = raw(id); return { id, title: base.title, lede: base.lede, facts: many(base.facts).length, fixed: !!fixed, waiting: pending(base, fixed).length, at: Math.max(...[files(id).base, ...Object.keys(eds).map(files(id).ed)].map(f => fs.statSync(f).mtimeMs)), kinds: Object.fromEntries(Object.entries(eds).map(([k, ed]) => { const b = behind(base, ed, stamp[k]); return [k, { sha: docSha(id, k), late: !!(b.changed.length + b.added.length) }]; })) }; }
     catch (e) { return { id, title: { zh: id, en: id }, broken: e.message, at: 0, kinds: {} }; }
   }).sort((a, b) => b.at - a.at);
@@ -236,7 +240,7 @@ export function version(id) {
 }
 /** The PDF a lesson names as a source, for a reader that cannot open a path by itself. */
 export function sourceFile(id, key) {
-  const s = raw(id).base.sources?.[key]; if (s?.kind !== 'doc' || !/^[a-z]:[\\/].*\.pdf$/i.test(s.path || '')) throw new InputError('這個來源不是 PDF。', 'gone');
+  const s = raw(id).base.sources?.[key]; if (s?.kind !== 'doc' || !/^([a-z]:[\\/]|\/).*\.pdf$/i.test(s.path || '')) throw new InputError('這個來源不是 PDF。', 'gone');
   let b; try { if (fs.statSync(s.path).size > config.maxPdfBytes) throw new InputError('檔案太大。', 'too-big'); b = fs.readFileSync(s.path); } catch (e) { if (e instanceof InputError) throw e; throw new InputError('找不到這個檔案，可能搬走或改名了。', 'gone'); }
   if (b.subarray(0, 1024).indexOf('%PDF-') < 0) throw new InputError('這個檔案不是 PDF。', 'gone'); return b;
 }

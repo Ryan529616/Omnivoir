@@ -1,8 +1,12 @@
+import './webkit.js';
+import { setupDiscovery } from './discovery.js';
+import { setupStudio } from './studio.js';
+import { guideFile } from './reading-guide.js';
 import { openFile, boxContext, relatedPages, choosePages, checkQuote, linesIn, strokeIn, lettersIn, tokens, DocError } from './doc.js';
 import { api, stream, ApiError, cropImage, blobOf, toBase64, leaving } from './api.js';
 import { host } from './host.js';
 import { md, plain } from './md.js';
-import { esc, icon, math, fitTex, turnHtml, boxText, stepsHtml, didHtml, askHtml, aboutHtml, quoteHtml, keptHtml, names, modelName, toolNow, KIND, MODE, DEST } from './render.js';
+import { esc, icon, math, fitTex, onLetters, turnHtml, boxText, stepsHtml, didHtml, askHtml, aboutHtml, quoteHtml, keptHtml, names, modelName, toolNow, KIND, MODE, DEST } from './render.js';
 import { setupDialogs } from './dialogs.js';
 import { dayOf, timeOf, amount, answers, listed } from './lang.js';
 import { prefs, setPrefs, onPrefs, has } from './prefs.js';
@@ -16,16 +20,21 @@ import { springKeys } from './tools.js';
 import { PENS, dots, strips, pageSelection, fromSelection, covered, markHtml, listHtml, inOrder } from './marks.js';
 import { setupSave } from './savedialog.js';
 import { stamp } from './pdfsave.js';
+import { setupSlips, nameOf, said as slipText } from './slips.js';
 import { openLesson, printLesson, setupLesson, first, QUOTED } from './lessonui.js';
 import { NAMES } from './lesson.js';
+import { setupPractice } from './practice.js';
+import { stopListening } from './listening.js';
 import * as files from './recent.js';
 import * as pics from './pics.js';
 import { setupHome } from './home.js';
+import { setupDesk } from './desk.js';
 import { nest, letters, offset, places as wordsIn, holds, unfold } from './threads.js';
 import { setupMap, MAPASK } from './mindmap.js';
 import { setupAsks, placeOf, listHtml as questions } from './asks.js';
 import { setupLayout, pageLook, WIDTHS } from './layoutmenu.js';
 import { setupShelves, carry, putBtn, itemOf } from './shelves.js';
+import { setupSync, renew } from './sync.js';
 
 const $ = i => document.getElementById(i);
 // What this browser remembers by itself: place in each file, unsent questions, zoom, panel width. Everything the user sets is in prefs.
@@ -39,6 +48,7 @@ const EXPLAIN = '解釋這段', TRANSLATE = () => `翻譯成${answers()}，術�
 const MAX_PICTURES = 20;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+let research = null;
 let limits = { pdf: 200 * 1048576, image: 30 * 1048576 };
 // the open file: its document, its saved record, the box and the conversation in the panel, the text a question is about, texts of all pages
 let doc = null, rec = null, cur = null, chat = null, quote = null, texts = new Map(), keys = new Map(), textsReady = Promise.resolve();
@@ -78,7 +88,7 @@ async function status() {
     for (const m of s.models) if (m.full && !names.has(m.full)) names.set(m.full, m.label);
     if (!s.models.some(m => m.id === model) && !s[vendor(model)]?.busy) model = s.defaultModel;
     if (s.gemini?.busy) setTimeout(status, 4000); // the others need not wait for a slow one
-    menu(); warn(); ready(); if (doc) keepScroll(panel); else composer();
+    menu(); practice.changed(); warn(); ready(); if (doc) keepScroll(panel); else composer();
     settings.refresh();
   } catch (e) { $('warn').hidden = false; $('warn').textContent = e.message; }
 }
@@ -89,8 +99,8 @@ function menu() {
     if (p.busy && !known && vendor(model) === v) list.push({ id: model, label: who() }); // the one in use is still being asked for
     return `<optgroup label="${VENDOR[v]}">${list.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('') || `<option disabled>${p.busy ? '讀取中…' : p.ok === null ? '讀不到狀態' : '還沒登入'}</option>`}</optgroup>`;
   };
-  $('mdl').innerHTML = plans.claude.ok === undefined ? '<option>讀取模型中…</option>' : (plans.models.length ? '' : '<option value="-" disabled>沒有能用的 AI</option>') + Object.keys(VENDOR).map(group).join('') + '<option value="" class="more">選擇要顯示的模型…</option>';
-  if (plans.claude.ok !== undefined) $('mdl').value = plans.models.length ? model : '-';
+  const list = plans.claude.ok === undefined ? '<option>讀取模型中…</option>' : (plans.models.length ? '' : '<option value="-" disabled>沒有能用的 AI</option>') + Object.keys(VENDOR).map(group).join('') + '<option value="" class="more">選擇要顯示的模型…</option>';
+  for (const e of [$('mdl'), $('dmdl')]) { e.innerHTML = list; if (plans.claude.ok !== undefined) e.value = plans.models.length ? model : '-'; } // the second is on the start page
 }
 const EFFORT = { low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' }, LEVELS = { claude: [['ask', '先問我'], ['auto', '自動'], ['all', '全部允許']], codex: [['ask', '先問我'], ['same', '照 Codex 設定'], ['all', '全部允許']] };
 LEVELS.gemini = LEVELS.claude;
@@ -98,14 +108,14 @@ const fill = (e, list, now) => { const h = list.map(([v, t]) => `<option value="
 /** The switch for 匿名, and the two dials beside the model: how hard it thinks, and when it asks before doing something. Both are the settings of the chosen vendor. */
 function dials() {
   const v = vendor(model), all = Object.keys(EFFORT), m = plans.models.find(x => x.id === model), has = m ? m.efforts ?? all : [], want = prefs.effort[v], off = mode === 'private';
-  $('eff').parentElement.hidden = !has.length; fill($('eff'), [['', '預設'], ...all.filter(e => has.includes(e)).map(e => [e, EFFORT[e]])], all.slice(0, all.indexOf(want) + 1).reverse().find(e => has.includes(e)) || '');
-  const p = $('perm').parentElement, at = prefs[v + 'Ask']; p.hidden = off || stale; fill($('perm'), LEVELS[v], at); p.classList.toggle('open', at === 'all');
-  p.title = { ask: `${who()} 改檔案、跑指令前都先問你`, auto: `由 ${v === 'gemini' ? 'Antigravity' : 'Claude Code'} 判斷，有風險的才問你`, same: '要不要先問，照你的 Codex 設定', all: `${who()} 改檔案、跑指令前都不會先問你` }[at] || '';
+  for (const e of [$('eff'), $('deff')]) { e.parentElement.hidden = !has.length; fill(e, [['', '預設'], ...all.filter(e => has.includes(e)).map(e => [e, EFFORT[e]])], all.slice(0, all.indexOf(want) + 1).reverse().find(e => has.includes(e)) || ''); }
+  const at = prefs[v + 'Ask'], p = [$('perm'), $('dperm')].map(e => e.parentElement); p[0].hidden = off || stale; p[1].hidden = stale; for (const e of p) { fill(e.querySelector('select'), LEVELS[v], at); e.classList.toggle('open', at === 'all'); }
+  p[0].title = p[1].title = { ask: `${who()} 改檔案、跑指令前都先問你`, auto: `由 ${v === 'gemini' ? 'Antigravity' : 'Claude Code'} 判斷，有風險的才問你`, same: '要不要先問，照你的 Codex 設定', all: `${who()} 改檔案、跑指令前都不會先問你` }[at] || '';
   $('bMode').setAttribute('aria-pressed', off); $('bMode').setAttribute('aria-label', '匿名對話'); $('bMode').title = off ? '離開匿名，回到原本的對話' : `匿名對話：沒有工具，不讀電腦的記憶${prefs.keepPrivate ? '' : '，問答不留下來'}`;
   $('anon').hidden = !off || !doc; $('anon').children[1].textContent = stays(tab === 'log' ? null : target()) ? '匿名：沒有工具，不讀電腦的記憶' : '匿名：關掉分頁就清掉';
 }
-$('eff').onchange = e => remember({ effort: { ...prefs.effort, [vendor(model)]: e.target.value } });
-$('perm').onchange = e => remember({ [vendor(model) + 'Ask']: e.target.value });
+$('eff').onchange = $('deff').onchange = e => remember({ effort: { ...prefs.effort, [vendor(model)]: e.target.value } });
+$('perm').onchange = $('dperm').onchange = e => remember({ [vendor(model) + 'Ask']: e.target.value });
 /** Without any of the three nothing can be asked: the start page says what to do, and the panel leads to the same in the settings. */
 let none = false;
 function ready() {
@@ -118,18 +128,18 @@ function warn() {
   const v = plans[vendor(model)], all = nobody(plans); $('warn').hidden = v?.ok !== false; if (v?.ok !== false) return;
   $('warn').textContent = all ? '還沒連上任何一個 AI。' : v.message; if (all) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ln'; b.textContent = '看怎麼做'; b.onclick = () => settings.open('model'); $('warn').append(b); }
 }
-$('mdl').onchange = e => {
+$('mdl').onchange = $('dmdl').onchange = e => {
   if (!e.target.value) { e.target.value = model; return settings.open('model'); }
-  model = e.target.value; remember({ model }); warn(); keepScroll(panel);
+  model = e.target.value; remember({ model }); $('mdl').value = $('dmdl').value = model; warn(); keepScroll(panel);
 };
 const remember = patch => setPrefs(patch).catch(e => toast('設定沒有存下來：' + e.message));
 
 /* ---------- open a file ---------- */
-const PICK = { types: [{ description: 'PDF 或圖片', accept: { 'application/pdf': ['.pdf'], 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/webp': ['.webp'] } }] };
+const PICK = { types: [{ description: 'PDF、PowerPoint 或圖片', accept: { 'application/pdf': ['.pdf'], 'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx'], 'application/vnd.openxmlformats-officedocument.presentationml.slideshow': ['.ppsx'], 'application/vnd.ms-powerpoint': ['.ppt', '.pps'], 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/webp': ['.webp'] } }] };
 /** The system's file dialog. With a handle the file can be opened again later from the list. */
 async function pick() {
   $('openm').hidden = true;
-  if (host) { const f = await host.pick(); return f.handle ? open(await f.handle.getFile(), f.handle, f.path) : f.missing ? toast('打不開這種檔案。請選 PDF，或 PNG、JPEG、WebP 圖片。') : undefined; }
+  if (host) { const f = await host.pick(); return f.handle ? open(f.handle.getFile(), f.handle, f.path) : f.missing ? toast('打不開這種檔案。請選 PDF、PowerPoint，或 PNG、JPEG、WebP 圖片。') : undefined; }
   if (!window.showOpenFilePicker) return $('file').click();
   let h; try { [h] = await showOpenFilePicker(PICK); } catch (e) { if (e.name !== 'AbortError') $('file').click(); return; }
   open(await h.getFile(), h);
@@ -140,11 +150,11 @@ async function fileAt(path) {
   const r = await api('place', { path }).catch(() => null); if (r?.path && r.path !== path) { path = r.path; f = await host.file(path); } return { ...f, path };
 }
 async function reopen(o, ask = true) {
-  $('openm').hidden = true; if (doc?.sha256 === o.sha) return startPage(false); if (o.lesson) return openLes(o.lesson.id, o.lesson.kind);
+  $('openm').hidden = true; if (doc?.sha256 === o.sha) return startPage(false); if (o.lesson) return openLes(o.lesson.id, o.lesson.kind, { facts: o.lesson.facts });
   const fail = m => toast(m, o.gone ? '從工作區拿掉' : '從清單拿掉', o.gone || (async () => { await files.drop(o.sha); start(); }));
   if (host && o.path) {
     const f = await fileAt(o.path); if (f.elsewhere) return; if (!f.handle) return fail('找不到這個檔案，可能搬走或改名了。');
-    return open(await f.handle.getFile(), f.handle, f.path);
+    return open(f.handle.getFile(), f.handle, f.path);
   }
   if (await files.allowed(o, ask) !== 'granted') return ask ? toast('瀏覽器沒有允許讀這個檔案。') : undefined;
   let f; try { f = await o.handle.getFile(); } catch { return fail('找不到這個檔案，可能搬走或改名了。'); }
@@ -156,15 +166,17 @@ const working = d => [...jobs].some(j => j.d === d || j.t.wait?.some(w => w.d ==
 /** Is this the open file, or another edition of the open lesson? A conversation belongs to the whole lesson. */
 const mine = d => !!doc && (doc === d || (!stale && d.kind === 'lesson' && doc.kind === 'lesson' && doc.id === d.id));
 let opening = 0;
-async function open(file, handle, path = '') {
+async function open(file, handle, path = '', expected = '') {
   if (!file) return;
   const my = ++opening, say = m => { $('emsg').textContent = m; $('emsg').hidden = !m; };
   const fail = m => { say(doc ? '' : m); if (doc) toast(m); shown(); };
   if (!doc) say('打開中…');
-  let next;
-  try { next = await openFile(file, limits); }
-  catch (e) { console.warn(e); return fail(e instanceof DocError ? e.message : '這個檔案打不開。'); }
+  let next, hold = 0; const tell = m => { if (!doc) return say(m); toast(m); hold ||= setInterval(() => { if (my === opening) toast(m); }, 4000); };
+  const told = () => { if (hold) { clearInterval(hold); hold = 0; $('toast').hidden = true; } };
+  try { next = await openFile(await file, limits, { tell }); told(); }
+  catch (e) { told(); console.warn(e); return my === opening ? fail(e instanceof DocError ? e.message : '這個檔案打不開。') : undefined; }
   if (my !== opening) return next.close();
+  if (expected && next.sha256 !== expected) { next.close(); return fail('檔案已換版，請重新選取。'); }
   if (doc?.sha256 === next.sha256) { startPage(false); next.close(); doc.name = next.name; doc.handle = handle || doc.handle; doc.path = path || doc.path; $('where').textContent = doc.name; $('where').title = doc.path || doc.name; title(); shown(); files.keep(doc.sha256, doc.name, doc.pages, handle, doc.path, undefined, true, mode === 'private'); return toast('這個檔案已經開著。'); }
   return enter(next, my, fail, { handle, path });
 }
@@ -172,7 +184,7 @@ async function open(file, handle, path = '') {
 async function openLes(id, kind, { facts, at } = {}) {
   $('openm').hidden = true; const my = ++opening, fail = m => { if (doc) toast(m); else { $('emsg').textContent = m; $('emsg').hidden = false; } }; let next;
   try { next = await openLesson(id, { kind, lang: LS.get('lang', 'zh'), notes: LS.get('notes', true), off: prefs.lessonOff }); } catch (e) { console.warn(e); return fail(e instanceof ApiError ? e.message : '這份教材排不出來。'); }
-  if (my !== opening) return next.close(); if (doc?.sha256 === next.sha256) { startPage(false); return next.close(); }
+  if (my !== opening) return next.close(); if (doc?.sha256 === next.sha256) { startPage(false); next.close(); const b = facts?.length && doc.withFacts(facts), to = b && doc.find(b); return to && jump(() => view.back({ n: to.n, y: doc.set.kind === 'slides' ? 0 : to.y - 0.03 })).then(controls); }
   const b = facts?.length && next.withFacts(facts), to = b && next.find(b); await enter(next, my, fail, { at: at || (facts && !to ? { n: 1 } : to && { n: to.n, y: next.set.kind === 'slides' ? 0 : to.y - 0.03 }) }); if (doc === next) LS.put('ed', id, next.set.kind);
 }
 const zoomKey = () => (doc.kind === 'lesson' ? 'zoom.' + doc.set.kind : 'zoom');
@@ -187,8 +199,8 @@ async function enter(next, my, fail, { handle, path = '', at: goal } = {}) {
   leave(); say(); named = home = null;
   if (was) { next.close(); held.delete(next.sha256); ({ doc, rec, cur, chat, quote, texts, keys, textsReady } = was); }
   else {
-    doc = next; rec = saved || { sha256: doc.sha256, boxes: [] }; rec.chats ??= []; rec.marks ??= []; chat = cur = quote = null; texts = new Map(); keys = new Map();
-    textsReady = collectTexts(doc, texts); rec.passed = stamp(rec.marks); if (doc.written && !rec.marks.length && !rec.saved) takeIn(doc, rec);
+    doc = next; rec = saved || { sha256: doc.sha256, boxes: [] }; rec.chats ??= []; rec.marks ??= []; rec.slips ??= []; chat = cur = quote = null; texts = new Map(); keys = new Map();
+    textsReady = collectTexts(doc, texts); rec.passed = stamp(rec.marks); if (doc.written && !rec.marks.length && !rec.saved && !Object.keys(rec.log || {}).some(k => k.startsWith('m/'))) takeIn(doc, rec); // not when they were removed, perhaps on another computer
   }
   if (kin) { rec.chats = kin.rec.chats; chat = kin.chat; }
   if (!turned) { // 匿名 stays on until it is switched off; otherwise the conversation that was used last comes back
@@ -200,8 +212,8 @@ async function enter(next, my, fail, { handle, path = '', at: goal } = {}) {
   doc.texts = texts; doc.textsReady = textsReady; doc.handle = handle || doc.handle; doc.path = path || doc.path || ''; shown();
   mark = null; trail.length = 0; mapBack = false; ret(); find.close(); setMode(false); map.show(false); $('bMap').hidden = doc.kind === 'image'; busy(); files.keep(doc.sha256, doc.name, doc.pages, handle, doc.path, doc.kind === 'lesson' ? { id: doc.id, kind: doc.set.kind } : undefined, true, mode === 'private');
   try { sessionStorage.setItem('kgr.open', doc.sha256); } catch { } LS.set('last', doc.sha256);
-  $('empty').hidden = true; $('nav').inert = $('vp').inert = $('side').inert = false; $('mark').toggleAttribute('hidden', true);
-  for (const i of ['pages', 'bOpen', 'pager', 'zoom', 'bar', 'bSel', 'bPen', 'bPop', 'bFind', 'bToc', 'bAsk']) $(i).hidden = false; les.heads(); drawer(LS.get('drawer', false));
+  $('empty').hidden = true; $('bHome').setAttribute('aria-pressed', false); $('nav').inert = $('vp').inert = $('side').inert = false; $('mark').toggleAttribute('hidden', true);
+  for (const i of ['pages', 'bHome', 'bOpen', 'pager', 'zoom', 'bar', 'bSel', 'bPen', 'bPop', 'bFind', 'bToc', 'bAsk']) $(i).hidden = false; $('bPic').hidden = doc.kind !== 'pdf'; les.heads(); drawer(LS.get('drawer', false));
   $('pt').textContent = doc.pages; $('where').textContent = doc.name; $('where').title = doc.path || doc.name; title();
   const draft = LS.get('draft', {})[draftKey(doc)]; $('q').value = draft?.q || ''; if (!draft?.ed || draft.ed === doc.set?.kind) quote ??= draft?.quote || null;
   const at = x => x?.turns.at(-1)?.at || '', lastBox = rec.boxes.map(at).sort().at(-1) || '';
@@ -214,11 +226,13 @@ async function enter(next, my, fail, { handle, path = '', at: goal } = {}) {
 }
 /** The start page over the file that is open, to pick another one; Esc or its first button goes back. */
 function startPage(on, to) {
-  $('openm').hidden = true; if (!doc) return; if (on) map.show(false); $('empty').hidden = !on; $('nav').inert = $('vp').inert = $('side').inert = on; if (!on) return $('vp').focus({ preventScroll: true });
-  peek.close(); closePop(); setMode(false); setPen(false); $('bBack').hidden = false; $('bBack').lastElementChild.textContent = `回到 ${doc.name}`; hub.anew(); picture().finally(start); if (to) hub.to(to); $('bBack').focus();
+  if (on) { practice.endCall(); practice.close(); stopListening(); }
+  $('openm').hidden = true; if (!doc) return; if (on) map.show(false); $('empty').hidden = !on; $('nav').inert = $('vp').inert = $('side').inert = on; if (!on) { $('bHome').setAttribute('aria-pressed', false); return $('vp').focus({ preventScroll: true }); }
+  peek.close(); closePop(); setMode(false); setPen(false); $('bBack').hidden = false; $('bBack').lastElementChild.textContent = `回到 ${doc.name}`; hub.anew(); picture().finally(start); if (to) hub.to(to); $('bHome').setAttribute('aria-pressed', true); $('dq').focus({ preventScroll: true });
 }
 /** A lesson has new content or is shown in another way: places, marks and texts are worked out again, and the reader stays at the same paragraph. */
 async function relaid(patch, fresh, block) {
+  if (patch.kind || fresh) { practice.endCall(); practice.close(); }
   const d = doc, w = view.where(), b = !(w.n === 1 && w.y < 0.01) && d.blockAt(w.n, Math.max(0, w.y)), was = b && d.find(b), size = async n => (await d.page(n)).h, off = was ? (w.y + w.n - was.y - was.n) * await size(was.n) : 0;
   closePop(); peek.close(); mark = null; if (patch.lang) LS.set('lang', patch.lang); if ('notes' in patch) LS.set('notes', patch.notes);
   await d.relay(patch, fresh); if (doc !== d) return; for (const m of rec.marks) d.spot(m);
@@ -230,6 +244,8 @@ async function relaid(patch, fresh, block) {
 }
 /** Before another file takes the place of this one. A running question goes on; its answer lands in the record of its own file. */
 function leave() {
+  practice.endCall();
+  practice.close(); stopListening();
   if (!doc) return; savePlace(); picture(); saveDraft(); view.freeze(); spot = null; if (cur) cur.edit = false;
   if (working(doc)) held.set(doc.sha256, { doc, rec, cur, chat, quote, mode, texts, keys, textsReady }); else doc.close();
 }
@@ -245,7 +261,7 @@ async function collectTexts(d, into) {
 
 /* ---------- pages ---------- */
 const view = pageView($('vp'), $('pages'), {
-  paint: overlay, links: drawLinks, failed: () => toast('這一頁畫不出來。'),
+  paint: overlay, links: drawLinks, failed: () => toast('這一頁畫不出來。'), around: (n, w, h) => slips.around(n, w, h), placed: (n, b) => slips.placed(n, b), gone: n => slips.gone(n), begin: d => slips.begin(d),
   moved(turned) { scrolled(); peek.close(); if (turned) controls(); clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 250); const t = trail.at(-1), w = view.where(); if (t && w.n === t.n && Math.abs(w.y - t.y) < 0.12) { trail.pop(); ret(); } },
 }, pageLook());
 let placeTimer = 0;
@@ -260,6 +276,7 @@ const savePlace = () => { clearTimeout(placeTimer); const w = doc && view.doc ==
 const page = () => view.page;
 /** Everything in the top bar that depends on the page and the zoom. */
 function controls() {
+  discovery.sidebar.refresh();
   const n = page(), z = view.zoom; $('zVal').textContent = Math.round(view.scale * 100) + '%';
   const [i, t] = z === 'fit' ? ['whole', '看整頁'] : ['width', '符合頁寬（0）']; $('zFit').innerHTML = icon(i); $('zFit').title = t; $('zFit').setAttribute('aria-label', t);
   if (document.activeElement !== $('pn')) $('pn').value = n; $('bar').firstChild.style.width = view.last / doc.pages * 100 + '%'; $('pv').disabled = !view.more(-1); $('nx').disabled = !view.more(1);
@@ -370,7 +387,7 @@ $('pages').addEventListener('mousedown', e => { if (drag) e.preventDefault(); })
 function caretBy(e) {
   for (const d of [0, 3, -3, 6, -6, 9, -9]) {
     const span = document.elementFromPoint(e.clientX + d, e.clientY)?.closest('.textLayer span'), t = span && document.createTreeWalker(span, NodeFilter.SHOW_TEXT).nextNode(); if (!t) continue;
-    const c = d ? null : document.caretPositionFromPoint(e.clientX, e.clientY); return c && span.contains(c.offsetNode) ? { node: c.offsetNode, at: c.offset } : { node: t, at: d < 0 ? t.length : 0 };
+    const p = d || document.caretPositionFromPoint ? null : document.caretRangeFromPoint(e.clientX, e.clientY), c = d ? null : p ? { offsetNode: p.startContainer, offset: p.startOffset } : document.caretPositionFromPoint?.(e.clientX, e.clientY); return c && span.contains(c.offsetNode) ? { node: c.offsetNode, at: c.offset } : { node: t, at: d < 0 ? t.length : 0 };
   } return null;
 }
 $('pages').addEventListener('pointerdown', e => {
@@ -411,7 +428,11 @@ function endDrag(cancel) {
   if (d.k === 'new') setMode(false);
   if (d.k === 'new' || cur.rect.some((x, i) => Math.abs(x - d.old[i]) > 0.01)) capture(cur);
 }
-$('pages').addEventListener('pointerup', () => { const did = drag?.k; if (did) { endDrag(false); spring.end(); } });
+$('pages').addEventListener('pointerup', e => {
+  const did = drag?.k, was = cur?.ready; if (!did) return; endDrag(false);
+  if (e.pointerType === 'mouse' && cur?.edit && cur.ready !== was) { const b = cur; spring.after(() => { if (cur === b && tab === 'ask' && !$('dlg').open) $('q').focus({ preventScroll: true }); }); } // a new box: the question can be typed at once
+  spring.end();
+});
 $('pages').addEventListener('pointercancel', () => { endDrag(true); spring.end(); });
 
 /** Re-render the crop from the source file and show the box in the panel. */
@@ -438,15 +459,18 @@ async function openBox(id) {
 const undos = []; // what Ctrl+Z takes back, last one first
 const did = (text, fn) => { undos.push(fn); if (undos.length > 50) undos.shift(); if (text) toast(text, '復原', () => { undos.splice(undos.indexOf(fn), 1); fn(); }); };
 const docInfo = d => ({ sha256: d.sha256, name: d.name, size: d.size, kind: d.kind, pages: d.pages, ...(d.kind === 'lesson' && { lesson: d.id }) });
-const saveMark = (d, m) => api('mark', { doc: docInfo(d), mark: m }).catch(e => toast('畫線沒有存下來：' + e.message));
+/** `set`: only these of it were changed; the server may know more about the rest, from another computer. */
+const saveMark = (d, m, set) => api('mark', { doc: docInfo(d), mark: m, ...(set && { set }) }).catch(e => toast('畫線沒有存下來：' + e.message));
 const dropMark = (d, r, m) => { r.marks = r.marks.filter(x => x.id !== m.id); return api('delete', { kind: 'mark', sha: d.sha256, id: m.id }).catch(e => { if (e.code !== 'gone') toast(e.message); }); };
+/** Marks that were removed come back, unless they already did. */
+const bringMarks = (d, r, l) => { for (const m of l) if (!r.marks.some(x => x.id === m.id)) { r.marks.push(m); saveMark(d, m, []); } if (doc === d) marksChanged(); };
 const marksChanged = n => { drawBoxes(n); marksTab(); };
 /** New strips replace the ones they cover. */
 function addMarks(list) {
   const d = doc, r = rec, gone = r.marks.filter(m => list.some(x => covered(m, x))); if (!list.length) return;
   for (const g of gone) if (g.note) { const x = list.find(x => covered(g, x)); x.note = [x.note, g.note].filter(Boolean).join('\n'); } // painting over a mark keeps what was written on it
   for (const m of gone) dropMark(d, r, m); for (const m of list) { r.marks.push(m); saveMark(d, m); } marksChanged();
-  did('', () => { for (const m of list) dropMark(d, r, m); for (const m of gone) { r.marks.push(m); saveMark(d, m); } if (doc === d) marksChanged(); });
+  did('', () => { for (const m of list) dropMark(d, r, m); bringMarks(d, r, gone); });
 }
 function paintText(sel) { addMarks(fromSelection(sel, prefs.pen, uid, n => view.scaleOf(n))); getSelection().removeAllRanges(); closePop(); }
 /** A drawn rectangle colours the text lines in it; where there is no text (a figure, a scan) the rectangle itself. */
@@ -455,15 +479,21 @@ async function paintArea({ p, s, v }) {
   if (!l.rects.length && (v.w < 6 || v.h < 4)) return;
   addMarks([{ id: uid(), page: p.n, color: prefs.pen, text: l.rects.length ? l.text.replace(/\s+/g, ' ').slice(0, 6000) : '', rects: l.rects.length ? strips(l.rects).slice(0, 400) : [rect] }]);
 }
+/* notes made from photos */
+const slips = setupSlips({ host: $('slips'), vp: $('vp'), dlg: $('dlg'), menu: $('slipm'), view: () => view, now: () => ({ doc, rec }), info: docInfo, uid, mode: () => mode, model: () => model, toast, did, changed: () => marksTab(), dropped: () => { depth = 0; over(false); },
+  sends: () => `照片和這一頁會送給 ${who()}（${label(model)}）。`, ended() { if (closing) setTimeout(() => { if (closing && !working1()) bye(); }, 400); } });
+const photos = () => slips.add(); $('bPic').onclick = photos;
+/** Something is still being answered or written. */
+const working1 = () => jobs.size > 0 || slips.busy || desk.busy;
 /* the highlights in the PDF file itself */
-const save = setupSave($('dlg'), { now: () => ({ doc, rec }), toast, done: (d, r, s) => { r.saved = s; api('saved', { doc: docInfo(d), saved: s }).catch(e => toast(e.message)); if (doc === d) marksTab(); } });
+const save = setupSave($('dlg'), { now: () => ({ doc, rec }), toast, pictures: size => slips.pictures(size), done: (d, r, s) => { r.saved = s; api('saved', { doc: docInfo(d), saved: s }).catch(e => toast(e.message)); if (doc === d) marksTab(); } });
 const unsaved = () => doc?.kind === 'pdf' && (rec.marks.length > 0 || !!rec.saved) && stamp(rec.marks) !== rec.saved?.sig;
 /** Ask before the file is closed? Only when something changed since it was opened or since the last time the answer was "not now". */
-const nag = () => prefs.askSave && unsaved() && stamp(rec.marks) !== rec.passed;
+const nag = () => prefs.askSave && !doc?.slides && unsaved() && stamp(rec.marks) !== rec.passed;
 async function ask4pdf(why) { const r = rec, sig = stamp(r.marks), a = await save.ask(why); if (a === 'later') r.passed = sig; return a; }
 function savePdf() {
   if (doc.kind !== 'pdf') return toast(doc.kind === 'lesson' ? '教材的畫線和註記會自動留著，不用存。' : '圖片檔不能存畫線，畫線會留在閱讀器裡。');
-  if (!rec.marks.length && !rec.saved) return toast('還沒有畫線可以存。'); ask4pdf('key');
+  if (!rec.marks.length && !rec.saved && !rec.slips?.length) return toast('還沒有畫線或便利貼可以存。'); ask4pdf('key');
 }
 /** Highlights that are in the file but not in this computer's records: it was written on another one. */
 async function takeIn(d, r) {
@@ -481,19 +511,21 @@ function markAt(e) {
 let hoverAt = 0;
 $('pages').addEventListener('pointermove', e => { if (drag || e.buttons || !rec?.marks.length || Date.now() - hoverAt < 60) return; hoverAt = Date.now(); $('pages').classList.toggle('onmark', !!markAt(e)); });
 function editMark(m, patch) {
-  const d = doc, r = rec, old = { note: undefined, ...m };
-  if (patch) { Object.assign(m, patch); saveMark(d, m); did('', () => { const x = r.marks.find(z => z.id === m.id); if (x) { Object.assign(x, old); saveMark(d, x); if (doc === d) marksChanged(); } }); }
-  else { dropMark(d, r, m); did('已刪掉這條畫線。', () => { r.marks.push(old); saveMark(d, old); if (doc === d) marksChanged(); }); }
+  const d = doc, r = rec, set = Object.keys(patch || {}), old = Object.fromEntries(set.map(k => [k, m[k]])), put = (x, p) => { Object.assign(x, p); saveMark(d, x, set); };
+  if (patch) { put(m, patch); did('', () => { const x = r.marks.find(z => z.id === m.id); if (x) { put(x, old); if (doc === d) marksChanged(); } }); }
+  else { dropMark(d, r, m); did('已刪掉這條畫線。', () => bringMarks(d, r, [m])); }
   marksChanged(m.page);
 }
 
 /* ---------- selected text and its little toolbar ---------- */
 let pop = null; // {kind: page | answer | mark, …}
-const closePop = () => { if (!pop) return; const p = pop, v = p.kind === 'note' && $('selpop').querySelector('textarea').value.trim(); pop = null; $('selpop').hidden = true; if (p.kind === 'note' && v !== (p.mark.note || '') && rec.marks.includes(p.mark)) editMark(p.mark, { note: v || undefined }); };
+const closePop = () => { if (!pop) return; const p = pop, v = p.kind === 'note' && $('selpop').querySelector('textarea').value.trim(); pop = null; $('selpop').hidden = true;
+  // the mark may be another object by now, when something came in from another computer, with a note from there: then both are kept
+  const m = p.kind === 'note' && v !== p.was && rec.marks.find(x => x.id === p.mark.id); if (m) editMark(m, { note: [m.note !== p.was && !v.includes(m.note || '') && m.note, v].filter(Boolean).join('\n') || undefined }); };
 /** Writing a note on a mark. It is kept however the little window closes. */
 function writeNote(m, r) {
   if (noNotes) { closePop(); told = false; return restart(); }
-  showPop({ kind: 'note', mark: m }, r); const t = $('selpop').querySelector('textarea'), fit = () => { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight + 2) + 'px'; }; fit(); t.oninput = fit; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
+  showPop({ kind: 'note', mark: m, was: m.note || '' }, r); const t = $('selpop').querySelector('textarea'), fit = () => { t.style.height = 'auto'; t.style.height = Math.min(220, t.scrollHeight + 2) + 'px'; }; fit(); t.oninput = fit; t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   t.onkeydown = e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); e.stopPropagation(); closePop(); } };
 }
 /** Closes the toolbar once its place has really moved. The event of an earlier scroll can arrive just after it opened. */
@@ -505,6 +537,7 @@ function showPop(p, r) {
     : p.kind === 'answer' ? popBtn('meaning', 'bulb', '這是什麼意思') + popBtn('ask', 'ask', '問這段') + popBtn('copy', 'copy', '複製')
     : p.kind === 'mark' ? `${p.mark.note ? `<p>${esc(p.mark.note)}</p>` : ''}<span class="dr">${dots(p.mark.color, 'data-c')}</span>${p.mark.text ? popBtn('ask', 'ask', '問這段') + popBtn('copy', 'copy', '複製') : ''}${popBtn('note', 'edit', p.mark.note ? '改註記' : '註記')}${popBtn('del', 'del', '刪除')}`
       : popBtn('ask', 'ask', '問這段') + popBtn('explain', 'bulb', '解釋') + (doc.kind === 'lesson' ? popBtn('rewrite', 'edit', '改寫') + popBtn('note', 'text', '註記') : popBtn('translate', 'lang', '翻譯') + popBtn('note', 'edit', '註記')) + `<span class="dr">${dots('', 'data-c')}</span>`;
+  if (mode==='normal' && doc.kind==='pdf' && !['note','answer'].includes(p.kind) && p.text) e.insertAdjacentHTML('beforeend',popBtn('discover','find','探索'));
   e.hidden = false; const w = e.offsetWidth, h = e.offsetHeight; let y = r.bottom + 8; if (y + h > innerHeight - 6) y = Math.max(6, r.top - h - 8);
   e.style.left = Math.max(6, Math.min(innerWidth - w - 6, (r.x ?? r.right) - w / 2)) + 'px'; e.style.top = Math.max(56, Math.min(innerHeight - h - 6, y)) + 'px';
 }
@@ -555,7 +588,9 @@ addEventListener('pointerup', e => {
 });
 /** Copied formulas are LaTeX, not the letters and the hidden words the browser would take. */
 addEventListener('copy', e => {
-  const s = getSelection(); if (!s.rangeCount || s.isCollapsed || !s.getRangeAt(0).cloneContents().querySelector('.katex')) return;
+  const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return;
+  if (s.anchorNode.parentElement?.closest('.textLayer')) { e.clipboardData.setData('text/plain', String(s)); return e.preventDefault(); } // every word is a box of its own there: as rich text each would become a line
+  if (!s.getRangeAt(0).cloneContents().querySelector('.katex')) return;
   const text = answerSelection()?.text || (isLes() && pageSelection(view, $('pages'))?.text); if (text) { e.clipboardData.setData('text/plain', text); e.preventDefault(); }
 });
 addEventListener('blur', () => spring.lost());
@@ -567,6 +602,7 @@ $('selpop').onclick = async e => {
   if (k === 'note' && p.kind === 'mark') return writeNote(p.mark, p.place);
   if (k === 'note') { const s = pageSelection(view, $('pages'), true), l = s ? fromSelection(s, prefs.pen, uid, n => view.scaleOf(n)) : []; if (!l.length) return closePop(); addMarks(l); getSelection().removeAllRanges(); return writeNote(l.at(-1), p.place); }
   closePop(); if (k === 'done') return;
+  if (k==='discover') return discovery.open({page:p.page || page(),text:p.text});
   if (k === 'del') return editMark(p.mark);
   if (k === 'copy') return copy(p.text, '已複製。');
   if (k === 'meaning') return p.inBox ? ask(cur, MEANING, '', about) : askPaper(MEANING, about);
@@ -593,13 +629,14 @@ async function inToc() {
 }
 $('toc').onclick = e => { const t = toc[e.target.closest('[data-i]')?.dataset.i]; if (!t) return; if (t.page) follow(t); else if (t.url) window.open(t.url, '_blank', 'noopener,noreferrer'); };
 function marksTab() {
-  const n = rec?.marks.length || 0; $('mkn').hidden = !n; $('mkn').textContent = n; if (onlyColor && !rec.marks.some(m => m.color === onlyColor)) onlyColor = '';
-  const s = rec?.saved, state = doc?.kind !== 'pdf' || (!n && !s) ? '' : `<div class="sv"><span>${unsaved() ? '還沒存進 PDF' : `已存進「${esc(s.name)}」`}</span><button type="button" class="ln" data-mk="save" title="Ctrl S">${unsaved() ? '存進 PDF' : '再存一份'}</button></div>`;
-  $('mks').innerHTML = listHtml(rec?.marks || [], onlyColor, state, isLes());
+  const n = rec?.marks.length || 0, sl = rec?.slips || [], both = n + sl.length; $('mkn').hidden = !both; $('mkn').textContent = both; if (onlyColor && !rec.marks.some(m => m.color === onlyColor)) onlyColor = '';
+  const s = rec?.saved, state = doc?.kind !== 'pdf' || (!n && !s && !sl.length) ? '' : !n && !s ? '<div class="sv"><span>也可以放進 PDF</span><button type="button" class="ln" data-mk="save" title="Ctrl S">存一份</button></div>' : `<div class="sv"><span>${unsaved() ? '還沒存進 PDF' : `已存進「${esc(s.name)}」`}</span><button type="button" class="ln" data-mk="save" title="Ctrl S">${unsaved() ? '存進 PDF' : '再存一份'}</button></div>`;
+  const own = [...sl].sort((a, b) => a.page - b.page).map(s => `<button type="button" class="ml1 sl1" data-slip="${esc(s.id)}"><span>${esc(nameOf(s))}</span><small>${s.place === 'side' ? `第 ${s.page} 頁側邊` : s.place === 'on' ? `第 ${s.page} 頁上` : s.place === 'before' ? `第 ${s.page} 頁前面` : `第 ${s.page} 頁後面`}</small></button>`).join('');
+  $('mks').innerHTML = (own && `<h3 class="mhd">便利貼</h3>${own}${n ? '<h3 class="mhd">畫線</h3>' : ''}`) + (own && !n ? state : listHtml(rec?.marks || [], onlyColor, state, isLes()));
 }
 const chosen = () => inOrder(rec.marks.filter(m => !onlyColor || m.color === onlyColor));
 $('mks').onclick = async e => {
-  const b = e.target.closest('button'); if (!b) return; const { only, mk, go: id } = b.dataset;
+  const b = e.target.closest('button'); if (!b) return; const { only, mk, go: id, slip } = b.dataset; if (slip) return void jump(() => slips.seen(slip)).then(controls);
   if (only) { onlyColor = onlyColor === only ? '' : only; return marksTab(); }
   if (mk === 'save') return savePdf();
   const list = chosen().filter(m => m.text || m.note), text = (list) => list.map(m => `- ${m.text || '圖上的一塊'}（第 ${m.page} 頁）${m.note ? `\n  我的註記：${m.note.replace(/\n/g, '\n  ')}` : ''}`).join('\n');
@@ -615,14 +652,17 @@ $('bToc').onclick = () => drawer($('nav').hidden); $('nx2').onclick = () => draw
 
 /* ---------- side panel ---------- */
 function side(show, to = tab) {
+  if (!show || to==='log' || to==='knowledge') practice.endCall();
+  if (!show || to !== 'paper') practice.close();
+  if(to==='knowledge' && (mode!=='normal' || doc?.kind!=='pdf'))to='paper';
   if (!show || to !== 'ask') unframe(); tab = to; $('side').hidden = !show; $('bAsk').setAttribute('aria-expanded', show);
-  for (const [t, pane, btn] of [['paper', 'pPaper', 'tPaper'], ['ask', 'pAsk', 'tAsk'], ['log', 'pLog', 'tLog']]) { $(pane).hidden = t !== tab; $(btn).setAttribute('aria-selected', t === tab); }
-  $('ask').hidden = tab === 'log'; count(); if (show) grow();
-  if (tab === 'log') { dials(); logTab(); } else panel();
+  for (const [t, pane, btn] of [['paper', 'pPaper', 'tPaper'], ['ask', 'pAsk', 'tAsk'], ['log', 'pLog', 'tLog'], ['knowledge','pKnowledge','tKnowledge']]) { $(pane).hidden = t !== tab; $(btn).setAttribute('aria-selected', t === tab); }
+  $('ask').hidden = tab === 'log'||tab==='knowledge'; discovery.sidebar.refresh(true); count(); if (show) grow();
+  if (tab === 'log') { dials(); logTab(); } else if(tab==='knowledge')dials(); else panel();
   if (show && unseen && tab === 'paper') { unseen = false; follows = true; toQuestion(); }
 }
 const count = () => { const n = (rec?.boxes.length || 0) + convs().length; $('count').hidden = !n; $('count').textContent = n; };
-const panel = () => { if (tab === 'paper') paper(); else if (tab === 'ask') boxPanel(); composer(); };
+const panel = () => { if (tab === 'paper') paper(); else if (tab === 'ask') boxPanel(); if(tab!=='knowledge') composer(); };
 const target = () => (tab === 'paper' ? chat : cur);
 /** A conversation stays in the way it was begun. Those from before there were two ways go on as 一般. */
 const modeOf = c => (c.mode === 'private' ? 'private' : 'normal');
@@ -639,7 +679,9 @@ const convs = () => {
 };
 /** 匿名 on: an empty private conversation, over the one that was open. Off: back to that one. The open box changes in the same way; one that nothing was asked about yet goes along. */
 function turnTo(m) {
-  if (m === mode) return; const b = cur, other = !!boxMode(b) && boxMode(b) !== m; mode = m;
+  if (m !== mode) practice.endCall();
+  practice.close();
+  if (m === mode) return; const b = cur, other = !!boxMode(b) && boxMode(b) !== m; mode = m; research?.mode(); discovery.mode(); studio.mode(); if (find.on) find.close();
   if (m === 'private') { aside = chat; chat = null; asideBox = other ? b : null; if (other) cur = null; }
   else { const same = asideBox && b?.page === asideBox.page && `${b.rect}` === `${asideBox.rect}`; chat = aside; aside = null; if (!b || other || same) cur = asideBox; asideBox = null; if (ofAnswer(quote)) quote = null; unseen = true; }
   if (cur !== b) drawBoxes(); map.draw(); if (doc) files.hush(doc.sha256, m === 'private');
@@ -651,7 +693,7 @@ const isLes = () => doc?.kind === 'lesson';
 function composer() {
   const p = tab === 'paper', b = cur, t = target(), job = t?.job, can = p ? !!doc : !!b, about = p ? quote : b?.quote, m = mode, full = !!$('q').value.trim(), act = job && !full ? '停止' : job ? '排在後面' : '送出';
   $('go').innerHTML = icon(job && !full ? 'stop' : 'send') + `<span class="vh">${act}</span>`; $('go').title = act; $('go').disabled = !can; $('q').disabled = !can;
-  $('q').placeholder = job ? '先寫下一題，會排在後面' : p ? (quote ? '針對這段提問' : chat?.turns.length ? (isLes() ? '繼續問' : '繼續問這篇') : isLes() ? '問這份教材' : '問這篇論文') : !b ? '先框選，再問' : b.turns.length ? '繼續追問這張圖' : '或自己輸入問題';
+  $('q').placeholder = job ? '先寫下一題，會排在後面' : p ? (quote ? '針對這段提問' : chat?.turns.length ? (isLes() ? '繼續問' : '繼續問這篇') : isLes() ? '問這份教材' : '問這篇論文') : !b ? '先框選，再問' : b.turns.length ? '繼續追問這張圖' : prefs.ask.box.length ? '或自己輸入問題' : '問這張圖';
   const chips = !can || job ? [] : p ? (quote ? (quote.from === 'map' ? MAPASK.slice(quote.nodes.length > 1 ? 1 : 0, quote.nodes.length > 1 ? 3 : 1) : isLes() ? QUOTED : prefs.ask.quote) : chat?.turns.length ? [] : isLes() ? first(prefs.lessonOff) : prefs.ask.paper) : b.turns.length ? [] : prefs.ask.box;
   $('chips').innerHTML = chips.map(x => `<button type="button" data-p="${esc(x)}">${esc(x)}</button>`).join('');
   $('chips').classList.toggle('sep', !!(p && chat?.turns.length)); $('chips').classList.toggle('few', !!(p && !chat?.turns.length));
@@ -659,8 +701,8 @@ function composer() {
   $('ask').classList.toggle('priv', m === 'private');
   dials(); const level = prefs[vendor(model) + 'Ask'], free = level === 'same' && plans.codex.free;
   const sends = [...(p ? ['整份文字', prefs.pagePicture && !isLes() && '這頁的畫面'] : ['框選的圖', '相關文字']), m === 'normal' && plans.notes && prefs[p ? 'kgPaper' : 'kg'] && '找到的筆記'].filter(Boolean);
-  $('nda').textContent = nobody(plans) ? '' : `${listed(sends)}會送給 ${who()}，有 NDA 的不要問。` + (m === 'private' ? (stays(t) ? '沒有工具，不讀電腦的記憶。' : '沒有工具，不讀電腦的記憶，關掉分頁就清掉。') : level === 'all' ? '它能用電腦的工具和記憶，改檔案、跑指令都不會先問你。' : free ? '你的 Codex 設定是完全存取，它動手前不會先問。' : level === 'auto' ? '它能用電腦的工具和記憶，有風險的動作才會問你。' : '它能用電腦的工具和記憶，要動手時會先問你。');
-  $('nda').classList.toggle('fg', m === 'normal' && level === 'all');
+  $('mdl').title = nobody(plans) ? '' : `${listed(sends)}會送給 ${who()}。` + (m === 'private' ? (stays(t) ? '沒有工具，不讀電腦的記憶。' : '沒有工具，不讀電腦的記憶，關掉分頁就清掉。') : level === 'all' ? '它能用電腦的工具和記憶，改檔案、跑指令都不會先問你。' : free ? '你的 Codex 設定是完全存取，它動手前不會先問。' : level === 'auto' ? '它能用電腦的工具和記憶，有風險的動作才會問你。' : '它能用電腦的工具和記憶，要動手時會先問你。');
+  $('mdl').classList.toggle('fg', m === 'normal' && level === 'all');
 }
 /** With the answers about a box on screen and no other box to go back to, the same place on the page is asked about from the start. */
 $('bMode').onclick = () => {
@@ -685,6 +727,7 @@ function boxPanel() {
   }
   $('cur').innerHTML = `${b.cropUrl ? `<button type="button" class="cropf" data-c="where" title="看它在頁面的哪裡"><img class="crop" alt="框起來的圖" src="${b.cropUrl}"></button>` : `<p class="wait">${b.draft ? '裁切中…' : '載入圖…'}</p>`}
   <div class="cap"><span>第 ${b.page} 頁${b.noTextLayer ? '，此頁沒有文字層' : ''}${b.unsaved ? '，匿名、不留紀錄' : ''}</span>${b.edit || b.job ? '' : '<button data-c="again">重框</button>'}${b.draft && !b.job ? '<button data-c="drop">取消</button>' : ''}</div>`;
+  if (mode==='normal' && doc.kind==='pdf' && b.cropUrl) $('cur').querySelector('.cap').insertAdjacentHTML('beforeend','<button data-c="discover">探索</button>');
   $('log').innerHTML = b.turns.map(turnHtml).join('') + jobHtml(b, '正在看圖') + errHtml(b, 'c') + queueHtml(b);
   fitTex($('log')); fillJob(b);
 }
@@ -727,8 +770,8 @@ $('pLog').onclick = async e => {
   try { await api('delete', { kind, sha, id: key }); } catch (err) { return toast(err.message); }
   r[list].splice(at, 1); if (chat === item) chat = null; if (aside === item) aside = null; if (cur === item) cur = null; if (asideBox === item) asideBox = null; if (mine(d)) { drawBoxes(); logTab(); }
   did(cid ? '已刪除這段對話。' : '已刪除這張圖和它的問答。', async () => {
-    try { await api('restore', { sha, id: key }); } catch (err) { return toast(err.message); }
-    r[list].splice(at, 0, item); if (mine(d)) { drawBoxes(); if (tab === 'log') logTab(); else count(); }
+    let back; try { ({ item: back } = await api('restore', { sha, id: key })); } catch (err) { return toast(err.message); }
+    const now = r[list].find(v => v.id === key); Object.assign(now || item, back); if (!now) r[list].splice(at, 0, item); if (mine(d)) { drawBoxes(); if (tab === 'log') logTab(); else count(); }
   });
 };
 
@@ -800,7 +843,7 @@ async function run(t, item, extra, fn) {
   if (mine(d)) extra.after(ok, my, here);
   if (ok && t.wait?.length) extra.again(t.wait.shift());
   if (doc !== d && !working(d)) { held.delete(d.sha256); d.close(); }
-  if (closing) setTimeout(() => { if (closing && !jobs.size) bye(); }, 400); // the window was closed meanwhile; the next question in the queue may have started
+  if (closing) setTimeout(() => { if (closing && !working1()) bye(); }, 400); // the window was closed meanwhile; the next question in the queue may have started
   if (!ok && !t.err) return; // stopped by the reader
   flag((ok ? '答好了：' : '沒有答完：') + d.name);
   if (!here) toast(ok ? `${other}答好了。` : `${other}沒有答完：${t.err}`, '去看', () => goTo(d, t));
@@ -844,9 +887,9 @@ function fold(id, open) { folds.set(id, open); keepScroll(paper); }
 function cite(n, q) {
   const c = checkQuote(texts, keys, n, q, doc.pages);
   if (!c.page) { shaky++; return `<span class="ct w" title="這份文件沒有第 ${n} 頁">第 ${n} 頁？</span>`; }
-  if (c.state === 'missing') shaky++;
-  const why = { ok: `原文：${q}`, page: `跳到第 ${c.page} 頁`, moved: `原文在第 ${c.page} 頁（模型寫成第 ${n} 頁）：${q}`, missing: `第 ${n} 頁找不到這句原文，請自己核對：${q}` }[c.state];
-  return `<button class="ct${c.state === 'missing' ? ' w' : ''}" data-p="${c.page}" data-q="${esc(q)}" ${prefs.peek && c.state !== 'missing' && c.state !== 'moved' ? 'aria-label' : 'title'}="${esc(why)}">第 ${c.page} 頁${c.state === 'missing' ? '？' : ''}</button>`;
+  if (c.state === 'missing' && slips.quoted(n, q)) c.state = 'slip'; const uncertain = ['missing', 'numeric', 'near'].includes(c.state); if (uncertain) shaky++;
+  const why = { numeric: `數字或單位需核對：${q}`, near: `僅近似定位：${q}`, ok: `原文：${q}`, page: `跳到第 ${c.page} 頁`, moved: `原文在第 ${c.page} 頁（模型寫成第 ${n} 頁）：${q}`, slip: `你貼在第 ${n} 頁的筆記：${q}`, missing: `第 ${n} 頁找不到這句原文，請自己核對：${q}` }[c.state];
+  return `<button class="ct${uncertain ? ' w' : ''}" data-match="${c.state}" data-p="${c.page}" data-q="${esc(q)}" ${prefs.peek && ['ok','page'].includes(c.state) ? 'aria-label' : 'title'}="${esc(why)}">第 ${c.page} 頁${c.state === 'numeric' ? ' 數值待核' : c.state === 'near' ? ' 近似' : c.state === 'missing' ? '？' : ''}</button>`;
 }
 /** Pages belong to an edition. Those of another one are not checked here; a click opens it at the place. */
 const citeIn = ed => (!isLes() || !ed || ed === doc.set.kind ? cite : (n, q) => `<button class="ct" data-p="${+n}" data-q="${esc(q)}" data-ed="${esc(ed)}" title="換到${NAMES[ed]}版的第 ${+n} 頁${q ? `：${esc(q)}` : ''}">${NAMES[ed]}第 ${+n} 頁</button>`);
@@ -860,10 +903,11 @@ let NOTED = '筆記';
 function chatHtml(t, last) {
   const all = [...(t.alts || []), t], i = Math.min(t.show ?? all.length - 1, all.length - 1), v = all[i], idle = last && !chat.job;
   shaky = 0; const body = md(v.answer, citeIn(v.ed || chat.ed), v.mode === 'normal' && !v.quick), s = v.sent, bad = shaky, kg = s.kg?.length;
+  let researchActions='';
   const sent = [s.text.length && `第 ${span(s.text)} 頁的文字`, s.images.length && `第 ${span(s.images)} 頁的畫面`, kg && `${NOTED}：${s.kg.map(k => k.title).join('、')}`].filter(Boolean).join('，');
   const flip = all.length > 1 ? `<span class="vs"><button data-k="older" class="sq" aria-label="上一個版本"${i ? '' : ' disabled'}>${icon('prev')}</button>${i + 1}/${all.length}<button data-k="newer" class="sq" aria-label="下一個版本"${i < all.length - 1 ? '' : ' disabled'}>${icon('next')}</button></span>` : '';
-  return `<div class="u" data-u="${esc(t.id)}">${aboutHtml(v.quote, v.ed || chat.ed)}${esc(v.question)}${idle ? `<button data-k="edit" class="sq" aria-label="修改這個問題" title="修改這個問題再問">${icon('edit')}</button>` : ''}</div><div class="a" data-t="${esc(t.id)}">${didHtml(v)}<div class="md">${body}</div>${bad ? `<p class="fg">有 ${bad} 個出處在原文裡對不上，已標「？」，請自己核對。</p>` : ''}
-  ${isLes() ? upHtml(v) : ''}<div class="meta">${flip}<button data-k="copy" class="sq" aria-label="複製" title="複製這個回答">${icon('copy')}</button>${DEST.note ? `<button data-k="note" class="sq" aria-label="存成筆記" title="存成筆記" aria-pressed="${!!v.dest?.note}">${icon('note')}</button>` : ''}${idle ? `<button data-k="redo" class="sq" aria-label="重答" title="用 ${esc(label(model))} 重答一次">${icon('again')}</button>` : ''}<p class="stl">${esc(modelName(v.model))}，${v.mode && !v.quick ? MODE[v.mode] + '，' : ''}${Math.round(v.ms / 1000)} 秒。送出：${esc(sent)}${s.omitted ? `，另外 ${s.omitted} 頁沒送` : ''}。</p></div>${v.dest?.note ? `<p class="stl">${keptHtml(v.dest.note)}</p>` : ''}</div>`;
+  return `<div class="u" data-u="${esc(t.id)}">${aboutHtml(v.quote, v.ed || chat.ed)}${esc(v.question)}${idle ? `<button data-k="edit" class="sq" aria-label="修改這個問題" title="修改這個問題再問">${icon('edit')}</button>` : ''}</div><div class="a" data-t="${esc(t.id)}">${didHtml(v)}<div class="md">${body}</div>${bad ? `<p class="fg">有 ${bad} 個出處在原文裡對不上，請核對標記處。</p>` : ''}
+  ${isLes() ? upHtml(v) : ''}<div class="meta">${flip}${researchActions}<button data-k="copy" class="sq" aria-label="複製" title="複製這個回答">${icon('copy')}</button>${DEST.note ? `<button data-k="note" class="sq" aria-label="存成筆記" title="存成筆記" aria-pressed="${!!v.dest?.note}">${icon('note')}</button>` : ''}${idle ? `<button data-k="redo" class="sq" aria-label="重答" title="用 ${esc(label(model))} 重答一次">${icon('again')}</button>` : ''}<p class="stl">${esc(modelName(v.model))}，${v.mode && !v.quick ? MODE[v.mode] + '，' : ''}${Math.round(v.ms / 1000)} 秒。範圍：${esc(sent)}${s.omitted ? `，另外 ${s.omitted} 頁沒送` : ''}。${s.added ? `本次送出 ${s.added.text.length} 頁文字、${s.added.images.length} 張圖。` : ''}</p></div>${v.dest?.note ? `<p class="stl">${keptHtml(v.dest.note)}</p>` : ''}</div>`;
 }
 /** Where an answer about a lesson can go, and where it went. */
 const upHtml = v => {
@@ -874,7 +918,7 @@ const PAST = 5; // earlier conversations listed on the empty page
 function paper() {
   const n = chat?.turns.length, job = chat?.job, all = [...texts.values()], ready = doc && texts.size >= Math.min(doc.pages, 3000), chars = all.reduce((a, s) => a + s.length, 0), blank = all.filter(s => !s.trim()).length;
   const size = !doc ? '' : !ready ? '正在讀取文字…' : !chars ? `這份檔案沒有文字層，會改送頁面圖片${doc.pages > MAX_PICTURES ? `，每次最多 ${MAX_PICTURES} 頁，以目前這一頁附近為主` : ''}。`
-    : `${doc.pages} 頁，約 ${amount(chars)}字。${all.reduce((a, s) => a + tokens(s), 0) > 110000 ? '太長，每次只送和問題較相關的頁。' : '提問時整份送出。'}${blank ? `其中 ${blank} 頁沒有文字，會送畫面。` : ''}`;
+    : `${doc.pages} 頁，約 ${amount(chars)}字。${all.reduce((a, s) => a + tokens(s), 0) > 110000 ? '太長，每次只送和問題較相關的頁。' : '提問時整份送出。'}${blank ? `其中 ${blank} 頁沒有文字，最多送 ${Math.min(blank,MAX_PICTURES)} 頁畫面。` : ''}`;
   $('chead').hidden = !n; if (n) $('chead').innerHTML = `<span class="sp">${n > 1 ? `<button type="button" data-h="list" aria-expanded="${listOn}" title="這段對話的問題，點了就到那一題">${n} 個問題${icon('down')}</button>` : `${n} 個問題`}</span><button type="button" class="sq" data-h="copy" aria-label="複製整段對話" title="複製整段對話，可以貼到別的地方接著聊">${icon('copy')}</button><button type="button" id="newc" title="開始新的對話">${icon('new')}新對話</button><div id="cq" hidden></div>`;
   const past = !doc || n || job || chat?.err || mode === 'private' ? [] : convs().filter(c => c !== chat);
   $('pinfo').innerHTML = !doc || n || job || chat?.err ? '' : mode === 'private' ? nil('mask', '匿名對話', `沒有工具，也不讀電腦的記憶，只讀你寫在閱讀器設定裡的。${prefs.keepPrivate ? '你設定了要留紀錄。' : '問答在關掉分頁時清掉。檔名和讀到哪一頁還是會記，方便下次接著讀。'}</p><p class="size">${size}`) : nil(isLes() ? 'book' : 'doc', isLes() ? '問這份教材' : '問這份文件', `${isLes() ? '問整份，或按住 S 選一段再問，圖也可以問。回答能寫回教材。' : '問整份，或按住 S 在頁面上選一段文字再問。回答裡的頁碼可以點，會跳到原文並標出來。'}</p><p class="size">${size}`)
@@ -907,12 +951,13 @@ function askChat(c, item, next = false) {
   }, async (my, d, r) => {
     const on = () => { if (my.ctl.signal.aborted) throw new ApiError('cancelled', '已停止。'); }, stage = s => { my.stage = s; fillJob(c); };
     await ready; on();
-    const old = item.replace ? c.turns.slice(0, -1) : c.turns, { pages, omitted } = choosePages(T, at, [item.q, about?.text, ...old.slice(-2).map(t => t.question)].join(' '));
-    const near = [...T].filter(([, s]) => !s.trim()).map(([n]) => n).sort((x, y) => Math.abs(x - at) - Math.abs(y - at)).slice(0, MAX_PICTURES), images = [];
+    const old = item.replace ? c.turns.slice(0, -1) : c.turns, { pages, omitted } = choosePages(slips.within(T, r.slips), at, [item.q, about?.text, ...old.slice(-2).map(t => t.question)].join(' '));
+    const wanted = new Set([...item.q.matchAll(/(?:第\s*(\d+)\s*頁|\b(?:pp?\.|pages?)\s*(\d+))/gi)].map(m => +(m[1] || m[2])));
+    const near = [...T].filter(([, s]) => !s.trim()).map(([n]) => n).sort((x, y) => Number(wanted.has(y))-Number(wanted.has(x)) || Math.abs(x - at) - Math.abs(y - at)).slice(0, MAX_PICTURES), images = [];
     if (d.kind !== 'lesson') for (const n of [...new Set(prefs.pagePicture ? [...near, at] : near)].sort((x, y) => x - y)) { const p = await (await d.page(n)).picture(); on(); images.push({ page: n, data: await toBase64(p.blob) }); }
     stage('正在讀這份文件');
     await stream('chat', { doc: docInfo(d), home: c.sha, chatId: c.id, mode, question: item.q, quote: about, look: item.look, page: at, pages, omitted, images, model: my.model, quick: item.quick, replace: item.replace }, my.ctl.signal, hear(c, my, d));
-    return done => { Object.assign(c, done.chat); if (!r.chats.includes(c)) r.chats.push(c); };
+    return done => { Object.assign(c, done.chat); if (!r.chats.includes(c)) r.chats.push(c); if (chat === c && doc === d) practice.answered(); };
   });
 }
 const retry = t => { const last = { ...t.last, d: doc, r: rec, at: t.last.d === doc ? t.last.at : page() }; t.err = null; return t === cur ? askBox(t, { ...last, mode, use: undefined }) : askChat(t, { ...last, use: last.quick ? last.use : undefined }); };
@@ -948,14 +993,14 @@ async function drawMap(under = '') {
   const d = doc, r = rec, k = d.sha256, T = d.texts, m = mode, now = mapOf(r); if (drawing.has(k)) return; const job = { under, t0: Date.now(), ctl: new AbortController() }; drawing.set(k, job); busy(); map.draw();
   try {
     await d.textsReady; if (job.ctl.signal.aborted) return; if (doc !== d) throw new ApiError('gone', '檔案還沒讀完就關掉了，心智圖沒有畫。');
-    const n = under && now.nodes.find(x => x.id === under), { pages, omitted } = choosePages(T, page(), n ? [n.title, n.note, n.quote].join(' ') : ''), out = await api('map', { doc: docInfo(d), pages, omitted, model, under, mode: m }, job.ctl.signal);
+    const n = under && now.nodes.find(x => x.id === under), { pages, omitted } = choosePages(slips.within(T, r.slips), page(), n ? [n.title, n.note, n.quote].join(' ') : ''), out = await api('map', { doc: docInfo(d), pages, omitted, model, under, mode: m }, job.ctl.signal);
     keepMap(r, out, m); drawing.delete(k); if (doc !== d) return toast(`「${d.name}」的心智圖畫好了。`); if (!map.on || mapOf(r) !== out.map) toast(under ? '展開好了。' : '心智圖畫好了。', '打開', () => { if (mapOf(r) !== out.map) { turnTo(m); side(!$('side').hidden); } map.show(true); }); else if (under) map.grown(under); else map.draw();
   } catch (e) { if (e.code !== 'cancelled') toast((under ? '沒有展開：' : '心智圖沒有畫出來：') + e.message); } finally { drawing.delete(k); busy(); if (doc === d) map.draw(); }
 }
 const map = setupMap($('map'), {
   map: () => mapOf(rec), job: () => (doc && drawing.get(doc.sha256)) || null, draw: drawMap, stop: () => drawing.get(doc.sha256)?.ctl.abort(), cite,
   swap: async () => { const d = doc, r = rec, m = mode; try { keepMap(r, await api('map/swap', { doc: docInfo(d), mode: m }), m); } catch (e) { toast(e.message); } if (doc === d) map.draw(); },
-  sends: () => `整份文字會送給 ${who()}，有 NDA 的不要用。用的是問答欄選的模型：${label(model)}。`,
+  sends: () => `整份文字會送給 ${who()}。模型：${label(model)}。`,
   ask: (q, about) => askPaper(q, about), quote: about => { quote = about; side(true, 'paper'); saveDraft(); $('q').focus(); },
   source: (n, q) => { showSource(n, q).then(() => { mapBack = true; ret(); }); },
   asked: () => { const got = new Map(); for (const c of convs()) for (const t of c.turns) for (const id of t.quote?.from === 'map' ? t.quote.nodes || [] : []) got.set(id, [...got.get(id) || [], t.id]); return got; },
@@ -979,19 +1024,33 @@ function reveal(id) {
 }
 function openTurn(c, id) { if (chat !== c) toChat(c); else if (tab !== 'paper' || $('side').hidden) side(true, 'paper'); const u = reveal(id); if (u) u.animate([{ boxShadow: '0 0 0 3px var(--acc)' }, { boxShadow: '0 0 0 3px transparent' }], 900); }
 /** The questions and answers that hold some words: this conversation first, then the others about the file. */
-const holding = words => [chat, ...convs().filter(c => c !== chat)].filter(Boolean).flatMap(c => c.turns.filter(t => holds([t.question, t.quote?.text, String(t.answer).replace(/\[\[[^\]]*\]\]/g, ' ')].join(' '), words)).map(t => ({ c, id: t.id })));
+function holding(words) {
+  const inChats = [chat,...convs().filter(c=>c!==chat)].filter(c=>c && modeOf(c)===mode)
+    .flatMap(c=>c.turns.filter(t=>holds([t.question,t.quote?.text,String(t.answer).replace(/\[\[[^\]]*\]\]/g,' ')].join(' '),words)).map(t=>({c,id:t.id})));
+  const inBoxes = rec.boxes.filter(b=>boxMode(b)===mode).flatMap(b=>b.turns.filter(t=>holds([t.question,t.quote?.text,boxText(t)].join(' '),words)).map(t=>({box:b.id,id:t.id})));
+  return [...inChats,...inBoxes,...rec.marks.filter(m=>holds([m.text,m.note].join(' '),words)).map(m=>({highlight:m})),
+    ...rec.slips.filter(s=>holds(slipText(s),words)).map(s=>({slip:s.id}))];
+}
 /** Colours the words in the conversation on screen, those of the question that is meant more strongly. */
 function paintWords(words, hit) {
   if (!CSS.highlights) return; const all = [], now = [], log = $('plog');
   if (words.trim()) for (const e of log.querySelectorAll('.u[data-u],.a[data-t]>.md')) { const id = e.dataset.u || e.parentElement.dataset.t; (hit && hit.id === id && hit.c === chat ? now : all).push(...wordsIn(letters(e), words)); }
   CSS.highlights.set('kgr-find', new Highlight(...all)); CSS.highlights.set('kgr-find-now', new Highlight(...now)); return now[0];
 }
-function openWords({ c, id }, words) {
+function openWords({ c, id, box, highlight, slip }, words) {
+  if (box) { const d=doc; openBox(box).then(()=>{ if (d===doc && cur?.id===box) showTurn(id); }); return; }
+  if (slip) return slips.seen(slip);
+  if (highlight) {
+    if (highlight.rects?.length) { mark={page:highlight.page,rects:highlight.rects}; jump(()=>view.show(highlight.page,highlight.rects[0])).then(controls); }
+    else showSource(highlight.page,highlight.text);
+    drawer(true); navTab('mk'); return;
+  }
   openTurn(c, id); const r = paintWords(words, { c, id }), p = $('pPaper').getBoundingClientRect(), b = r?.getBoundingClientRect(); if (b && (b.bottom > p.bottom - 40 || b.top < p.top + 40)) $('pPaper').scrollTop += b.top - p.top - p.height / 3;
 }
 $('chead').onclick = e => { const to = e.target.closest('[data-to]')?.dataset.to; if (to) { showList(false); return openTurn(chat, to); } if (e.target.closest('[data-h=list]')) return showList(!listOn); if (e.target.closest('[data-h=copy]')) copy(chatText(), `已複製 ${chat.turns.length} 個問答。`); if (e.target.closest('#newc')) { newChat(); panel(); $('q').focus(); } };
 /** Go to a cited page and mark the quoted words. */
 async function showSource(n, q) {
+  const own = q && checkQuote(texts, keys, n, q, doc.pages).state === 'missing' && slips.quoted(n, q); if (own) { await jump(() => slips.seen(own)); return controls(); }
   const rects = q ? await placeOf(await doc.page(n), q) : [];
   mark = { page: n, rects }; await jump(() => (rects.length ? view.show(n, rects[0]) : go(n))); controls(); drawBoxes();
 }
@@ -1003,10 +1062,51 @@ function answered(saved, c = chat) { const x = rec.chats.find(v => v.id === save
 const dialogs = setupDialogs($('dlg'), { toast, saved: (b, box, turnId) => { if (!box.rect) return answered(box, b); put(b, box); if (cur === b) { keepScroll(panel); $('log').querySelector(`[data-t="${turnId}"] .sug`)?.scrollIntoView({ block: 'nearest' }); } } });
 // the start page: its lists, and what each of them shows on the right
 const LISTS = [['recent', '最近'], ['wsp', '工作區']];
-LISTS.push(['lessons', '教材']);
-const hub = setupHome(LISTS); hub.look('wsp', r => shelves.look(r)); hub.look('lessons', r => les.look(r)); hub.turned = id => { if (id === 'wsp') shelves.enter(); };
+const knownPdfs=new Map();
+const readerContext = {
+  model:()=>({id:model,name:label(model)}),limits:()=>limits,
+  remember:(sha,f)=>{knownPdfs.set(sha,f); if(knownPdfs.size>10)knownPdfs.delete(knownPdfs.keys().next().value);},
+  doc:()=>doc, page, open, toast, allowed:()=>mode==='normal',
+  async locate(n,guide) {
+    if(doc?.sha256!==n.sha) {
+      const old=await files.find(n.sha);
+      if (old?.path && host) {
+        const f=await fileAt(old.path);
+        if(f.handle) await open(f.handle.getFile(),f.handle,f.path,n.sha);
+      } else if (old?.handle && await files.allowed(old,true)==='granted') await open(old.handle.getFile(),old.handle,'',n.sha);
+      else if(knownPdfs.has(n.sha))await open(knownPdfs.get(n.sha),null,'',n.sha);
+      else if(guide && n.name===guideFile(guide).name) await open(guideFile(guide),null,'',n.sha);
+    }
+    if(doc?.sha256!==n.sha || doc.pages<n.page) return toast('請重新開啟原始 PDF，再從圖譜回到來源。');
+    startPage(false); map.show(false);
+    if(n.rect) return glimpse(n);
+    await showSource(n.page,n.quote);
+  }
+};
+const discovery=setupDiscovery({...readerContext,studio:(to,x)=>studio.open(to,x)});
+const studio=setupStudio({...readerContext,edition:id=>LS.get('ed',{})[id] || 'textbook',
+  lessonSet:kind=>({kind,lang:LS.get('lang','zh'),notes:LS.get('notes',true),off:prefs.lessonOff}),
+  discover:args=>discovery.open(args),changed:()=>discovery.sidebar.changed()});
+const hub = setupHome(LISTS); hub.look('wsp', r => shelves.look(r)); hub.turned = id => { if (id === 'wsp') shelves.enter(); };
 const shelves = setupShelves({
-  doc: () => doc, host, choose: (x, e) => choose(x, e), last: id => LS.get('ed', {})[id] || 'textbook', limits: () => limits, kinds: PICK, pick, row: fileRow, look: fileLook, at: placed, toast, did, get: LS.get, set: LS.set, home: () => { startPage(true); hub.to('wsp'); }, tab: () => hub.to('wsp'), painted: n => hub.has({ wsp: n }),
+  doc: () => doc, host, choose: (x, e) => choose(x, e), last: id => LS.get('ed', {})[id] || 'textbook', limits: () => limits, kinds: PICK, pick, row: fileRow, look: fileLook, at: placed, lessons: () => les.list(), count: countsOf, again: () => start(false), teach: () => has.lessons, toast, did, get: LS.get, set: LS.set, home: () => { startPage(true); hub.to('wsp'); }, tab: () => hub.to('wsp'), painted: n => hub.has({ wsp: n }), mark: r => hub.show(r), model: () => model, quiet: () => mode === 'private',
+});
+const desk = setupDesk({
+  model: () => model, label, who, soft: id => vendor(id) !== 'codex' && prefs[vendor(id) + 'Ask'] === 'ask', allowed: l => remember({ [vendor(model) + 'Ask']: l }), quiet: () => mode === 'private', seen: () => !$('empty').hidden && hub.on && !hub.shows && !(host ? !document.hasFocus() : document.hidden),
+  near: async () => once(await files.recent()).filter(f => !f.quiet && !f.lesson).slice(0, 12).map(f => ({ name: f.name, path: f.path || '' })), lesson: (id, kind) => openLes(id, kind), copy, day, enters: e => enters(e), toast, did, flag, home: () => { startPage(true); hub.talk(); },
+  file: host && (async path => { const f = await fileAt(path); if (f.elsewhere) return; return f.handle ? open(f.handle.getFile(), f.handle, f.path) : toast('找不到這個檔案，可能搬走或改名了。'); }),
+  draft: { get: () => LS.get('desk', ''), set: v => LS.set('desk', v) }, hint: '問問題，或請它找檔案',
+  made: () => { if (!$('empty').hidden) start(false); }, changed: () => { $('bHome').classList.toggle('run', desk?.busy); }, ended() { if (closing) setTimeout(() => { if (closing && !working1()) bye(); }, 400); } });
+/** What was done on another computer comes in while the page is open. */
+const sync = setupSync({
+  files: () => [...(doc ? [{ d: doc, r: rec }] : []), ...[...held.values()].map(h => ({ d: h.doc, r: h.rec }))],
+  fetch: async d => (await api('doc', { sha256: d.sha256, ...(d.kind === 'lesson' && { lesson: d.id }) })).doc,
+  came(d, r, now) {
+    const was = r.slips || [], kept = stamp(r.marks) === r.passed, did = renew(r, now, (k, id) => (k === 'slips' ? slips.writing(id) : pop?.kind === 'note' && pop.mark.id === id)); if (did.marks) { if (pop?.kind === 'mark') closePop(); if (kept) r.passed = stamp(r.marks); if (d.kind === 'lesson') for (const m of r.marks) d.spot(m); }
+    if (doc !== d || !Object.keys(did).length) return; if (cur && !r.boxes.includes(cur) && !cur.draft && !cur.job && !cur.err) cur = null; if (chat && !r.chats.includes(chat) && !chat.job && !chat.err && chat.turns.length) chat = convs().find(c => modeOf(c) === mode) || null;
+    if (did.slips) slips.renewed(was); drawBoxes(); marksTab(); if (did.map) map.draw(); keepScroll(() => { if (tab === 'log') logTab(); else if (!$('plog').querySelector('.ed textarea')) panel(); }); count(); toast('另一台電腦的更新已經合併進來了。');
+  },
+  shelves: () => shelves.fresh(), lessons: () => shelves.fresh(), home: () => { if (!$('empty').hidden) start(false); },
 });
 const les = setupLesson({
   doc: () => doc, where: () => view.where(), open: openLes, relaid, show: (n, y) => jump(() => view.back({ n, y: y - 0.02 })).then(controls), last: id => LS.get('ed', {})[id] || 'textbook', outdated: () => outdated,
@@ -1016,11 +1116,11 @@ const les = setupLesson({
   /** Opens a PDF a lesson names, at the quoted words, with a way back. */
   async pdf(s, p, q) {
     const back = { id: doc.id, kind: doc.set.kind, at: view.where() }, was = doc;
-    if (host && s.path) { const f = await fileAt(s.path); if (f.elsewhere) return; if (!f.handle) return toast('找不到這個檔案，可能搬走或改名了。'); await open(await f.handle.getFile(), f.handle, f.path); }
+    if (host && s.path) { const f = await fileAt(s.path); if (f.elsewhere) return; if (!f.handle) return toast('找不到這個檔案，可能搬走或改名了。'); await open(f.handle.getFile(), f.handle, f.path); }
     else { const known = s.sha256 && (await files.recent()).find(o => o.sha === s.sha256 && o.handle); if (known) await reopen(known); else if (s.path) await open(new File([await blobOf(`lesson/${s.id}/source/${s.key}`)], s.path.split(/[\\/]/).pop(), { type: 'application/pdf' })); else return toast('這份教材沒有記下檔案在哪裡。請自己打開它。'); }
     if (!doc || doc === was || doc.kind !== 'pdf') return; if (p) await showSource(+p, q || ''); trail.length = 0; home = back; ret();
   },
-  answered, dialogs, toast, did, copy, model: () => model, who: () => who(), peek: () => peek, busy: () => !!($('dlg').open || $('prefs').open || pop || drag || !getSelection().isCollapsed),
+  answered, dialogs, toast, did, order: text => { if ($('empty').hidden) startPage(true); hub.talk(); desk.say(text); }, model: () => model, who: () => who(), peek: () => peek, busy: () => !!($('dlg').open || $('prefs').open || pop || drag || !getSelection().isCollapsed),
 });
 /** Keeps an answer as a note. The first time it asks where notes go. */
 async function keepNote(key, t, text, put) {
@@ -1051,20 +1151,23 @@ function correctionForm(el, t) {
 }
 
 /* ---------- controls ---------- */
-$('bOpen2').onclick = pick; $('bBack').onclick = () => startPage(false);
+$('bOpen2').onclick = pick; $('bBack').onclick = () => startPage(false); $('bHome').onclick = () => startPage($('empty').hidden); $('bTalk').onclick = () => { hub.talk(); desk.anew(); };
 $('bOpen').onclick = async () => {
-  const m = $('openm'); if (!m.hidden) { m.hidden = true; return; } const all = once(await files.recent()).filter(o => o.sha !== doc.sha256 && (!isLes() || o.lesson?.id !== doc.id)).slice(0, 8), news = (await les.list()).filter(l => !l.broken && l.id !== doc.id && !all.some(o => o.lesson?.id === l.id)).slice(0, 3).map(l => ({ sha: 'lesson ' + l.id, name: l.title.zh, pages: 1, at: l.at, lesson: { id: l.id, kind: LS.get('ed', {})[l.id] } })), list = [...news, ...all]; let more = shelves.on ? `<button type="button" role="menuitem" data-start>${icon('home')}<span>首頁和工作區</span></button>` : '';
-  if (!list.length && !more) return pick(); m.innerHTML = `<button type="button" role="menuitem" data-pick>${icon('open')}<span>選檔…</span></button>${more}${list.map(rowHtml).join('')}`;
+  const m = $('openm'); if (!m.hidden) { m.hidden = true; return; } const all = once(await files.recent()).filter(o => o.sha !== doc.sha256 && (!isLes() || o.lesson?.id !== doc.id)), groups = await shelves.groups(itemOf(doc).sha), list = all.slice(0, groups.length ? 3 : 8); let more = '';
+  if (!list.length && !groups.length && !more) return pick(); m.innerHTML = `<button type="button" role="menuitem" data-pick>${icon('open')}<span>選檔…</span></button>${more}${list.length ? `<p class="oh">最近</p>${list.map(rowHtml).join('')}` : ''}${groups.length ? `<p class="oh">工作區</p>${groups.map(g => `<button type="button" data-sec="${esc(g.id)}" aria-expanded="false">${icon(g.id === '-' ? 'inbox' : 'shelf')}<span>${esc(g.name)}</span><small>${g.items.length}</small>${icon('next')}</button><div class="os" hidden>${g.items.slice(0, 12).map(x => `<button type="button" role="menuitem" data-it="${esc(JSON.stringify(x))}">${icon(x.kind === 'lesson' ? 'book' : 'doc')}<span>${esc(x.title || x.name)}</span></button>`).join('')}${g.items.length > 12 ? `<button type="button" role="menuitem" data-all="${esc(g.id)}">${icon('home')}<span>在首頁看全部 ${g.items.length} 份</span></button>` : ''}</div>`).join('')}` : ''}`;
   const r = $('bOpen').getBoundingClientRect(); m.hidden = false; m.style.left = Math.max(6, Math.min(r.left, innerWidth - m.offsetWidth - 6)) + 'px'; m.style.top = r.bottom + 4 + 'px'; m.recent = list; m.querySelector('button').focus();
 };
 const rowHtml = o => { const p = LS.get('pos', {})[o.sha], n = p?.n || p || 1; return `<button type="button" role="menuitem" data-sha="${esc(o.sha)}">${icon(o.lesson ? 'book' : 'doc')}<span>${esc(o.name)}<small>${o.lesson ? '教材，' : ''}${o.pages > 1 ? `第 ${esc(n)} 頁，共 ${esc(o.pages)} 頁，` : ''}${day(o.at)}</small></span></button>`; };
 $('openm').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return; if ('pick' in b.dataset) return pick(); if ('start' in b.dataset) return startPage(true);
+  const b = e.target.closest('button'); if (!b) return; if ('pick' in b.dataset) return pick();
+  if ('sec' in b.dataset) { const on = b.getAttribute('aria-expanded') !== 'true'; for (const x of $('openm').querySelectorAll('[data-sec]')) { const mine = on && x === b; x.setAttribute('aria-expanded', mine); x.nextElementSibling.hidden = !mine; } return b.nextElementSibling.scrollIntoView({ block: 'nearest' }); }
+  if ('all' in b.dataset) { startPage(true, 'wsp'); return shelves.show(b.dataset.all); }
+  if ('it' in b.dataset) { $('openm').hidden = true; return shelves.open(JSON.parse(b.dataset.it), e, b.parentElement.previousElementSibling.dataset.sec); }
   const o = $('openm').recent.find(x => x.sha === b.dataset.sha); if (o) choose(o, e);
 };
 /** Ctrl and a click opens it in another window, where there can be one. */
 const choose = (o, e) => { if (host && o.path && (e.ctrlKey || e.metaKey)) { $('openm').hidden = true; host.tell({ do: 'elsewhere', path: o.path }); } else reopen(o); };
-$('openm').onkeydown = e => { const l = [...$('openm').querySelectorAll('button')], i = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } if (e.key === 'Escape') { e.stopPropagation(); $('openm').hidden = true; $('bOpen').focus(); } };
+$('openm').onkeydown = e => { const l = [...$('openm').querySelectorAll('button')].filter(x => x.offsetParent), i = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } if (e.key === 'Escape') { e.stopPropagation(); $('openm').hidden = true; $('bOpen').focus(); } };
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; open(f); };
 let depth = 0; const hasFile = e => [...e.dataTransfer?.types || []].includes('Files');
 const over = on => { $('drop').hidden = !on || !$('empty').hidden; $('empty').classList.toggle('over', on); }; // on the start page its frame is the target, or the side with the picture
@@ -1074,12 +1177,12 @@ addEventListener('dragover', e => { if (hasFile(e)) { e.preventDefault(); $('emp
 addEventListener('drop', async e => {
   if (!hasFile(e)) return; e.preventDefault(); depth = 0; over(false); if (shelves.dropped(e)) return;
   const f = e.dataTransfer.files[0], h = e.dataTransfer.items[0]?.getAsFileSystemHandle?.(); let handle; try { handle = await h; } catch { }
-  if (host) { const path = f && await host.pathOf(f), g = path && await host.file(path); if (g?.elsewhere) return; if (g?.handle) return open(await g.handle.getFile(), g.handle, path); }
+  if (host) { const path = f && await host.pathOf(f), g = path && await host.file(path); if (g?.elsewhere) return; if (g?.handle) return open(g.handle.getFile(), g.handle, path); }
   open(f, handle?.kind === 'file' ? handle : undefined);
 });
 /** A picture on the clipboard opens like a file. */
 addEventListener('paste', e => {
-  const f = [...e.clipboardData?.files || []].find(x => /^image\/(png|jpeg|webp)$|pdf$/.test(x.type)); if (!f || $('dlg').open || $('prefs').open) return; e.preventDefault();
+  const f = [...e.clipboardData?.files || []].find(x => /^image\/(png|jpeg|webp)$|(pdf|presentation|slideshow|ms-powerpoint)$/.test(x.type)); if (!f || $('dlg').open || $('prefs').open) return; e.preventDefault();
   const t = new Date(), two = n => String(n).padStart(2, '0'); open(f.type.startsWith('image/') ? new File([f], `截圖 ${t.getMonth() + 1}-${two(t.getDate())} ${two(t.getHours())}${two(t.getMinutes())}.${f.type.slice(6)}`, { type: f.type }) : f);
 });
 
@@ -1089,9 +1192,15 @@ $('zIn').onclick = () => zoomBy(1); $('zOut').onclick = () => zoomBy(-1); $('zVa
 $('pv').onclick = () => turn(-1); $('nx').onclick = () => turn(1);
 $('pn').onchange = e => { const n = parseInt(e.target.value, 10); e.target.blur(); if (n) jump(() => go(n)); controls(); };
 $('bAsk').onclick = () => side($('side').hidden); $('sx').onclick = () => side(false);
-$('tPaper').onclick = () => side(true, 'paper'); $('tAsk').onclick = () => side(true, 'ask'); $('tLog').onclick = () => side(true, 'log');
+$('tPaper').onclick = () => side(true, 'paper'); $('tAsk').onclick = () => side(true, 'ask'); $('tLog').onclick = () => side(true, 'log'); $('tKnowledge').onclick=()=>side(true,'knowledge');
 $('cur').onclick = async e => {
   const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return; if (c === 'where') return glimpse(cur);
+  if (c==='discover') return discovery.open({page:cur.page,rect:cur.rect});
+  if (c === 'pin' || c === 'collect') {
+    const b=cur; await research?.box(doc,b,c==='collect');
+    if (c==='pin' && b===cur && b.draft && !b.job && !b.turns.length && research?.pinned(b)) setCur(null);
+    return;
+  }
   if (c === 'drop') { if (cur.job) return toast('這一題還在回答，先停止。'); return setCur(null); }
   const o = cur; await view.show(o.page, o.rect, 'nearest'); controls(); if (cur !== o) return; // 重框: a new box that starts from the old frame; the old answers stay
   if (o.draft) { o.edit = true; drawBoxes(o.page); return keepScroll(boxPanel); }
@@ -1103,9 +1212,19 @@ function grow() { const q = $('q'); if (!q.offsetParent) return; q.style.height 
 let draftTimer = 0;
 /** What is typed goes along to the other editions of a lesson; the passage it is about stays in the edition it was selected in. */
 const draftKey = d => (d.kind === 'lesson' ? 'lesson ' + d.id : d.sha256);
+const practice = setupPractice({
+  selected: () => $('mdl').value,
+  tracks: () => doc?.data?.eds?.[doc.set.kind]?.listening?.tracks || [],
+  input: $('q'), open: () => side(true, 'paper'),
+  activePage: () => doc ? page() : 0,
+  excerpt: () => mode === 'normal' && $('empty').hidden && isLes() && doc.data.eds[doc.set.kind]?.listening?.version === 1
+    ? [doc.name, texts.get(page()), doc.listeningGuide(page())].filter(Boolean).join('\n') : '',
+  latest: () => chat?.turns.at(-1)?.answer,
+  active: () => isLes() && tab === 'paper' && !$('side').hidden && $('empty').hidden,
+});
 function saveDraft() { clearTimeout(draftTimer); if (doc) { const q = $('q').value, keep = mode === 'normal' || prefs.keepPrivate; LS.put('draft', draftKey(doc), keep && (q.trim() || quote) ? { q, quote, ...(quote && isLes() && { ed: doc.set.kind }) } : undefined, 40); } }
 $('q').oninput = () => { grow(); if (target()?.job) composer(); clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 300); };
-const enters = e => e.key === 'Enter' && (e.ctrlKey || (prefs.enter === 'send' && !e.shiftKey)) && !e.isComposing && e.keyCode !== 229;
+const enters = e => e.key === 'Enter' && (e.ctrlKey || e.metaKey || (prefs.enter === 'send' && !e.shiftKey)) && !e.isComposing && e.keyCode !== 229;
 $('q').onkeydown = e => { if (enters(e)) { e.preventDefault(); if ($('q').value.trim()) $('ask').requestSubmit(); } };
 $('ask').onsubmit = e => {
   e.preventDefault(); const q = $('q').value, t = target();
@@ -1114,11 +1233,13 @@ $('ask').onsubmit = e => {
 };
 
 let wheelZoom = 0, wheelTo = 0;
+function zoomAt(z, { clientX: x, clientY: y }) { wheelTo = Math.max(0.25, Math.min(5, z)); wheelZoom ||= requestAnimationFrame(() => { wheelZoom = 0; const z = wheelTo; wheelTo = 0; setZoom(z, x, y); }); }
 $('vp').addEventListener('wheel', e => { // Ctrl+wheel zooms at the pointer
-  if (!doc || !e.ctrlKey) return; e.preventDefault();
-  wheelTo = Math.max(0.25, Math.min(5, (wheelTo || view.scale) * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.0025))); const { clientX: x, clientY: y } = e;
-  wheelZoom ||= requestAnimationFrame(() => { wheelZoom = 0; const z = wheelTo; wheelTo = 0; setZoom(z, x, y); });
+  if (!doc || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); zoomAt((wheelTo || view.scale) * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.0025), e);
 }, { passive: false });
+let pinched = 1; // two fingers on the trackpad of a Mac: WebKit has events of its own for that
+$('vp').addEventListener('gesturestart', e => { e.preventDefault(); if (doc) pinched = view.scale; });
+$('vp').addEventListener('gesturechange', e => { e.preventDefault(); if (doc) zoomAt(pinched * e.scale, e); });
 
 const find = setupFind($('find'), { doc: () => doc, page, repaint: () => { if (doc) drawBoxes(); }, chats: holding, open: openWords, paint: paintWords, show: (n, rects) => jump(() => view.show(n, rects[0], 'nearest')).then(controls) }); ready1 = true;
 /** After a question the text box still has the keyboard, so holding B, H or S types. Once the mouse then presses on the page or an answer, it was meant as the tool: take the letters back. */
@@ -1133,27 +1254,29 @@ addEventListener('keydown', e => {
   const keep = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.code === 'KeyS'; if (keep) e.preventDefault();
   const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && !e.repeat;
   if (host && (e.key === 'F11' || (ctrl && /^Key[WN]$/.test(e.code)))) { e.preventDefault(); return host.tell({ do: e.key === 'F11' ? 'full' : e.code === 'KeyW' ? 'close' : 'new' }); }
-  if ($('dlg').open || $('prefs').open) return;
+  if ($('dlg').open || $('prefs').open || discovery.active() || studio.active() || research?.active()) return;
+  if (mode==='normal' && (e.ctrlKey || e.metaKey) && e.shiftKey && e.code==='KeyF') { e.preventDefault(); return research?research.enter('search'):studio.open('compare'); }
   if (ctrl && e.code === 'KeyO') { e.preventDefault(); return pick(); }
   if (keep) { if (doc && !e.repeat) savePdf(); return; }
   if (!e.repeat) typed = e.target === $('q') && /^Key[BHS]$/.test(e.code) && !(e.ctrlKey || e.metaKey || e.altKey) && !e.target.readOnly ? { code: e.code, was: e.target.value } : null;
   if (doc && (e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyF') { e.preventDefault(); map.show(false); const s = pageSelection(view, $('pages'))?.text || answerSelection()?.text; return find.open(s?.length < 80 ? s : ''); }
   if (doc && find.on && e.key === 'F3') { e.preventDefault(); return find.next(e.shiftKey ? -1 : 1); }
-  if (doc && e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); return goBack(); }
+  if (doc && e.altKey && e.key === 'ArrowLeft' && !(has.mac && e.target.closest?.('textarea,input'))) { e.preventDefault(); return goBack(); }
   const typing = e.target.closest?.('textarea,input,select');
   if (map.on && !typing && !listOn && !peek.on && map.key(e)) return e.preventDefault();
   if (e.key === 'Escape') {
-    if (peek.on) peek.close(); else if (listOn && doc && !$('chead').hidden) showList(false); else if (doc && !$('empty').hidden) startPage(false); else if (drag) endDrag(true); else if (typing) e.target.blur();
+    if (peek.on) peek.close(); else if (hub.shows && !$('empty').hidden) hub.talk(); else if (listOn && doc && !$('chead').hidden) showList(false); else if (doc && !$('empty').hidden) startPage(false); else if (drag) endDrag(true); else if (typing && !(e.target === $('q') && !e.target.value && tab === 'ask' && cur?.edit)) e.target.blur();
     else if (pop) closePop(); else if (selMode) setMode(false); else if (penMode) setPen(false); else if (find.on) find.close(); else if (mark) { mark = null; drawBoxes(); } else if (cur?.edit) setCur(null); else if (full) host.tell({ do: 'full' });
     return;
   }
   if (!typing && (e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !e.shiftKey && undos.length) { e.preventDefault(); return undos.pop()(); }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === ',') { e.preventDefault(); return settings.open(); }
+  const key = /^[\u3105-\u312f]$/.test(e.key) ? { Comma: ',', KeyP: 'p', KeyT: 't', Digit0: '0', Minus: '-', Equal: '=' }[e.code] : e.key; // a Zhuyin layout on a Mac
+  if (key === ',') { e.preventDefault(); return settings.open(); }
   if (!doc) return;
   if (penMode && /^Digit[1-6]$/.test(e.code)) { e.preventDefault(); return setColor(Object.keys(PENS)[e.code.at(-1) - 1]); }
   if (spring.down(e)) return e.preventDefault();
-  const v = $('vp'), by = k => view.by(k * (v.clientHeight - 60)), act = { t: () => drawer($('nav').hidden), T: () => drawer($('nav').hidden), ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), ArrowDown: () => view.by(60), ArrowUp: () => view.by(-60), PageDown: () => by(1), PageUp: () => by(-1), Home: () => jump(() => go(1)), End: () => jump(() => go(doc.pages)), '+': () => zoomBy(1), '=': () => zoomBy(1), '-': () => zoomBy(-1), 0: () => setZoom('fit') }[e.key];
+  const v = $('vp'), by = k => view.by(k * (v.clientHeight - 60)), act = { p: photos, P: photos, t: () => drawer($('nav').hidden), T: () => drawer($('nav').hidden), ArrowRight: () => turn(1), ArrowLeft: () => turn(-1), ArrowDown: () => view.by(60), ArrowUp: () => view.by(-60), PageDown: () => by(1), PageUp: () => by(-1), Home: () => jump(() => go(1)), End: () => jump(() => go(doc.pages)), '+': () => zoomBy(1), '=': () => zoomBy(1), '-': () => zoomBy(-1), 0: () => setZoom('fit') }[key];
   if (e.key === ' ' && !e.target.closest?.('button,a,summary')) { e.preventDefault(); return by(e.shiftKey ? -1 : 1); }
   if (act) { e.preventDefault(); act(); }
 });
@@ -1171,13 +1294,13 @@ const lay = setupLayout($('bLay'), $('laym'), { parts: () => (isLes() && doc.set
 
 /* settings */
 const settings = setupSettings($('prefs'), {
-  plans: () => plans, inMenu, reload: status, day, restored: () => start(), noted: () => composer(),
+  plans: () => plans, inMenu, reload: status, day, restored: () => start(), synced: () => sync.now(), noted: () => composer(),
   /** The page comes again in another language, unless something is still being answered. */
-  async language(ui) { if (jobs.size) { toast('還有題目在回答，答完再換語言。'); return false; } await setPrefs({ ui }); reloading = Date.now(); location.reload(); return true; },
+  async language(ui) { if (working1()) { toast('還有題目在回答，答完再換語言。'); return false; } await setPrefs({ ui }); reloading = Date.now(); location.reload(); return true; },
 });
 $('bSet').onclick = () => settings.open();
 onPrefs(keys => {
-  if (keys.includes('defaultModel') && prefs.defaultModel) { model = prefs.defaultModel; warn(); }
+  if (keys.includes('defaultModel') && prefs.defaultModel) { model = prefs.defaultModel; practice.endCall(); warn(); }
   if (keys.includes('mode') && !chat && !boxMode(cur)) { aside = null; turnTo(prefs.mode); }
   if (keys.includes('askMarks') && doc) drawBoxes();
   if (keys.includes('lessonOff') && isLes()) relaid({ off: prefs.lessonOff });
@@ -1192,10 +1315,11 @@ onPrefs(keys => {
   if (Object.keys(old).length) { model = old.model || model; setPrefs(old).then(forget, () => { }); }
 }
 new ResizeObserver(() => { if (doc) controls(); fitTex($('log')); fitTex($('plog')); }).observe($('stage'));
-document.fonts.addEventListener('loadingdone', () => { fitTex($('log')); fitTex($('plog')); }); // the first formulas are measured before their letters have arrived
+onLetters(() => { for (const k of ['log', 'plog', 'dlg']) fitTex($(k)); });
+addEventListener('pagehide', () => savePlace());
 addEventListener('beforeunload', e => {
   closePop(); savePlace(); saveDraft(); if (host) return; // the program asks before it closes a window
-  const ask = nag() && Date.now() - reloading > 1500; if (jobs.size || ask) e.preventDefault();
+  const ask = nag() && Date.now() - reloading > 1500; if (working1() || ask) e.preventDefault();
   if (ask) setTimeout(() => { if (nag() && !$('dlg').open) ask4pdf('close'); }, 300); // reached only when the reader chose to stay
 });
 
@@ -1208,13 +1332,13 @@ async function mayClose() {
   host.tell({ do: 'heard' }); closing = false; closePop(); $('prefs').close(); savePlace(); saveDraft(); if (doc) LS.set('last', doc.sha256); // the window closed last is the one that comes back
   if ($('dlg').open && !save.busy) { host.tell({ do: 'stay' }); return toast('先處理完這個視窗，再關閉閱讀器。'); }
   if (nag() && await ask4pdf('close') === 'cancel') return host.tell({ do: 'stay' });
-  if (!jobs.size) return bye(); closing = true; host.tell({ do: 'bye', busy: true });
+  if (!working1()) return bye(); closing = true; host.tell({ do: 'bye', busy: true });
 }
 const bar = () => { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue(k).trim(); host.tell({ do: 'look', bar: v('--panel'), desk: v('--desk'), ink: v('--ink'), dark: document.documentElement.dataset.t === 'night' }); };
 if (host) {
   document.documentElement.dataset.app = ''; new MutationObserver(bar).observe(document.documentElement, { attributeFilter: ['data-t'] }); bar();
   host.ready({
-    open: async (m, handle) => { if (doc?.path === m.path) return; open(await handle.getFile(), handle, m.path); },
+    open: async (m, handle) => { if (doc?.path === m.path) return; const my = opening + 1; await open(handle.getFile(), handle, m.path); if (my === opening) shown(); },
     say: m => (doc ? toast(m.text) : ($('emsg').textContent = m.text, $('emsg').hidden = false)),
     resume: async () => { const o = prefs.resume && !doc && (await files.recent()).find(x => x.sha === LS.get('last')); if (o) reopen(o); },
     closing: mayClose, back: () => { closing = false; }, full: m => { full = m.on; },
@@ -1233,19 +1357,24 @@ const farOf = (o, n) => (o.pages > 1 ? `第 ${n} 頁，共 ${o.pages} 頁` : o.k
 const isBook = o => !!o.lesson || o.kind === 'lesson';
 /** The first page of a file, small; lines on white until there is a picture. */
 const coverHtml = o => `<span class="hcov${isBook(o) ? ' bk0' : ''}">${pics.cover(o.sha) ? `<img src="${pics.cover(o.sha)}" alt="">` : ''}</span>`;
+/** What was done with each file of a list, by its `sha`. */
+async function countsOf(l) {
+  const all = {}; for (let i = 0; i < l.length; i += 30) Object.assign(all, (await api('counts', { list: l.slice(i, i + 30).map(o => (isBook(o) && !stale ? { sha: o.sha, lesson: lessonOf(o) } : o.sha)) }).catch(() => ({ counts: {} }))).counts); return all;
+}
+const lessonOf = o => o.lesson?.id || o.sha.slice(7);
 /** One file in a list: how far it was read, and what was done with it. */
 function fileRow(o, c = {}) {
-  const n = Math.min(placed(o.sha), o.pages), done = [c.marks && `${c.marks} 條畫線`, c.asks && `${c.asks} 題`].filter(Boolean).join('，');
-  return `<button type="button" data-sha="${esc(o.sha)}" title="${esc(o.path || o.name)}">${coverHtml(o)}<span><b>${esc(o.name)}</b><small>${o.kind === 'lesson' ? '教材' : farOf(o, n)}${done ? '，' + done : ''}</small>${o.pages > 1 ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}</span><time>${day(o.at)}</time></button>`;
+  const n = Math.min(placed(o.sha), o.pages), done = [c.marks && `${c.marks} 條畫線`, c.asks && `${c.asks} 題`, isBook(o) && esc(les.about(lessonOf(o))?.note || '')].filter(Boolean).join('，');
+  return `<button type="button" data-sha="${esc(o.sha)}" title="${esc(o.path || o.name)}">${coverHtml(o)}<span><b>${esc(o.name)}</b><small>${o.kind === 'lesson' ? '教材' : farOf(o, n)}${done ? '，' + done : ''}</small>${o.pages > 1 ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}</span><time>${o.at ? day(o.at) : ''}</time></button>`;
 }
 /** The file on the right of the start page: the page it was left at, with what was drawn on it, how far that is, and the last question. */
 async function fileLook(o, c = {}, go = e => choose(o, e)) {
-  const p = isBook(o) ? null : await pics.page(o.sha), many = o.pages > 1, n = many ? Math.min(placed(o.sha), o.pages) : 1, q = c.last?.q, done = [c.marks && `${c.marks} 條畫線`, c.asks && `${c.asks} 題`].filter(Boolean).join('，'); if (!p) drawLater(o);
-  const at = ([x, y, w, h]) => `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`, name = o.title || p?.title || pics.heading('', o.name), open = many && n > 1 ? `從第 ${n} 頁接著讀` : '打開';
+  const book = isBook(o) && les.about(lessonOf(o)), p = isBook(o) ? null : await pics.page(o.sha), many = o.pages > 1, n = many ? Math.min(placed(o.sha), o.pages) : 1, q = c.last?.q, done = [c.marks && `${c.marks} 條畫線`, c.asks && `${c.asks} 題`].filter(Boolean).join('，'); if (!p) drawLater(o);
+  const at = ([x, y, w, h]) => `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`, name = o.title || book?.title || p?.title || pics.heading('', o.name), open = many && n > 1 ? `從第 ${n} 頁接著讀` : '打開';
   return {
-    open, press: e => { if (e.target.closest('[data-open]')) go(e); },
+    open, press: e => { if (!(book && book.press(e)) && e.target.closest('[data-open]')) go(e); },
     leaf: isBook(o) ? `<span class="hbk"><b>${esc(name)}</b></span>` : p ? `<span class="pgi" style="aspect-ratio:${p.w}/${p.h};--r:${p.w / p.h}"><img src="${p.src}" alt="">${p.marks.map(([k, ...r]) => `<s class="mk c-${esc(k)}" style="${at(r)}"></s>`).join('')}${p.boxes.map(r => `<i class="hbx" style="${at(r)}"></i>`).join('')}</span>` : '<span class="pgi none" style="aspect-ratio:210/297;--r:.707"></span>',
-    tell: `<h2>${esc(name)}</h2>${name === pics.heading('', o.name) ? '' : `<p class="fn">${esc(o.name)}</p>`}<p>${isBook(o) ? '教材' : farOf(o, n)}${done ? '，' + done : ''}</p>${many ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}${q ? `<div class="hq"><span>${c.last.page ? `上次框第 ${c.last.page} 頁問` : '上次問'}</span><p>${esc(q)}</p></div>` : ''}<div class="ws" data-it="${esc(JSON.stringify(itemOf(o)))}"><button type="button" class="pri" data-open>${open}</button>${shelves.on ? `<button type="button" class="ln" data-put>${icon('shelf')}放進工作區</button>` : ''}</div>`,
+    tell: `<h2>${esc(name)}</h2>${name === pics.heading('', o.name) ? '' : `<p class="fn">${esc(o.name)}</p>`}${book?.lede ? `<p>${esc(book.lede)}</p>` : ''}${book?.note ? `<p>${esc(book.note)}</p>` : ''}<p>${isBook(o) ? '教材' : farOf(o, n)}${done ? '，' + done : ''}</p>${many ? `<i class="pr"><i style="width:${n / o.pages * 100}%"></i></i>` : ''}${q ? `<div class="hq"><span>${c.last.page ? `上次框第 ${c.last.page} 頁問` : '上次問'}</span><p>${esc(q)}</p></div>` : ''}<div class="ws" data-it="${esc(JSON.stringify(itemOf(o)))}"><button type="button" class="pri" data-open>${open}</button>${shelves.on ? `<button type="button" class="ln" data-put>${icon('shelf')}放進工作區</button>` : ''}</div>${book?.eds ? `<div class="ws ek">${book.eds}</div>` : ''}`,
   };
 }
 /**
@@ -1262,21 +1391,21 @@ async function drawAll() {
     try {
       const { doc: r } = await api('doc', { sha256: o.sha }); if (was?.quiet === undefined && (was?.at || LS.get('pos', {})[o.sha]) && !openly(r)) { tried.delete(o.sha); continue; }
       const known = o.handle ? o : was, h = host && o.path ? (await host.peek(o.path)).handle : known?.handle && await files.allowed(known) === 'granted' ? known.handle : null, f = await h?.getFile(); if (!f || f.size > 8e7 || $('empty').hidden) continue;
-      const d = await openFile(f, limits); try { if (d.sha256 !== o.sha || mode === 'private') continue; await pics.take(d, Math.min(placed(o.sha), d.pages), { boxes: (r?.boxes || []).filter(b => boxMode(b) === 'normal'), marks: r?.marks || [] }); } finally { d.close(); }
+      const d = await openFile(f, limits, { quiet: true }); try { if (d.sha256 !== o.sha || mode === 'private') continue; await pics.take(d, Math.min(placed(o.sha), d.pages), { boxes: (r?.boxes || []).filter(b => boxMode(b) === 'normal'), marks: r?.marks || [] }); } finally { d.close(); }
       for (const e of document.querySelectorAll(`#home [data-sha="${CSS.escape(o.sha)}"] .hcov`)) e.outerHTML = coverHtml(o); hub.fresh();
     } catch (e) { console.warn(e); }
   }
   filling = false;
 }
-async function start() {
-  const [all] = await Promise.all([files.recent(), shelves.load(), pics.ready()]), list = once(all).slice(0, 12), e = $('recent'); shelves.paint();
-  const { counts } = list.length ? await api('counts', { list: list.map(o => (o.lesson && !stale ? { sha: o.sha, lesson: o.lesson.id } : o.sha)) }).catch(() => ({ counts: {} })) : { counts: {} };
-  les.start(day, shelves.on).then(n => hub.has({ lessons: n || (has.lessons ? 0 : false) }));
-  e.innerHTML = `<div class="rl">${list.map(o => `<div class="ri" data-v="${esc(o.sha)}" ${carry(o)}>${fileRow(o, counts[o.sha])}${shelves.on ? putBtn.replace('sq put', 'sq b2') : ''}<button type="button" class="sq" data-rm="${esc(o.sha)}" aria-label="從清單拿掉" title="從清單拿掉，不會刪檔案">${icon('close')}</button></div>`).join('')}</div>`;
-  e.onclick = async x => { const b = x.target.closest('button'); if (!b) return; if (b.dataset.rm) { await files.drop(b.dataset.rm); return start(); } const o = list.find(v => v.sha === b.dataset.sha); if (o) choose(o, x); };
-  hub.look('recent', r => { const o = list.find(v => v.sha === r.dataset.v); return o && fileLook(o, counts[o.sha]); }); hub.has({ recent: list.length || false }); for (const o of list) if (!pics.cover(o.sha)) drawLater(o);
-  let was; try { was = sessionStorage.getItem('kgr.open'); } catch { } const o = list.find(x => x.sha === was);
-  if (o && !doc && !opening && !host) reopen(o, false); // the page was only reloaded
+async function start(back = true) {
+  const [all] = await Promise.all([files.recent(), shelves.load(), pics.ready()]), seen = once(all), list = seen.slice(0, shelves.on ? 5 : 12), e = $('recent'); shelves.paint(); if (hub.tab === 'wsp') shelves.enter();
+  const counts = await countsOf(list);
+  e.innerHTML = `<div class="rl">${list.map(o => `<div class="ri" data-v="${esc(o.sha)}" ${carry(o)}>${fileRow(o, counts[o.sha])}${shelves.on ? putBtn.replace('sq put', 'sq b2') : ''}<button type="button" class="sq" data-rm="${esc(o.sha)}" aria-label="從清單拿掉" title="從清單拿掉，不會刪檔案">${icon('close')}</button></div>`).join('')}</div>${seen.length > list.length ? `<button type="button" class="nx" data-rest>其他 ${seen.length - list.length} 份在「工作區」</button>` : ''}`;
+  e.onclick = async x => { const b = x.target.closest('button'); if (!b) return;
+    if ('rest' in b.dataset) return hub.to('wsp'); if (b.dataset.rm) { await files.drop(b.dataset.rm); return start(); } const o = list.find(v => v.sha === b.dataset.sha); if (o) choose(o, x); };
+  hub.look('recent', r => { const o = list.find(v => v.sha === r.dataset.v); return o && fileLook(o, counts[o.sha]); }); hub.has({ recent: list.length || false }); if (hub.on) desk.shown(); for (const o of list) if (!pics.cover(o.sha)) drawLater(o);
+  let was; try { was = sessionStorage.getItem('kgr.open'); } catch { } const o = seen.find(x => x.sha === was);
+  if (back && o && !doc && !opening && !host) reopen(o, false); // the page was only reloaded
 }
 looks(); $('stage').dataset.pen = prefs.pen;
 const asked = new URLSearchParams(location.search);

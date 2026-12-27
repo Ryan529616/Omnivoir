@@ -21,6 +21,7 @@ for (const f of [dir, zip, setup, sums]) fs.rmSync(f, { recursive: true, force: 
 run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'app/build.ps1'), '-Alone', '-Destination', dir, ...(offline ? ['-Offline'] : [])]);
 fs.mkdirSync(path.join(dir, 'runtime')); fs.copyFileSync(process.execPath, path.join(dir, 'runtime/node.exe'));
 for (const d of ['server', 'web', 'locales']) copy(path.join(ROOT, d), d); for (const f of ['package.json', 'LICENSE']) copy(path.join(ROOT, f), f);
+for (const f of ['tools/companion.mjs','tools/companion.py','COMPANION.md','TRY.zh-TW.md']) if(fs.existsSync(path.join(ROOT,f)))copy(path.join(ROOT,f),f);
 
 /* ---------- of the libraries, what the reader loads ---------- */
 const PARTS = { 'pdfjs-dist': ['package.json', 'LICENSE', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'cmaps', 'standard_fonts', 'wasm', 'iccs'], katex: ['package.json', 'LICENSE', 'dist/katex.mjs', 'dist/katex.min.css', 'dist/fonts'], acorn: ['package.json', 'LICENSE', 'dist/acorn.mjs'] };

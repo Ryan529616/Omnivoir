@@ -50,6 +50,14 @@ export const mapSchema = {
   required: ['nodes'],
 };
 
+/** A slip made from photos: what they show, the parts of them that are pictures, and what the model adds. */
+const I = { type: 'integer' };
+export const slipSchema = {
+  type: 'object',
+  properties: { title: S, blocks: { type: 'array', items: { type: 'object', properties: { t: { type: 'string', enum: ['text', 'pic', 'more'] }, md: S, photo: I, left: I, top: I, right: I, bottom: I }, required: ['t', 'md', 'photo', 'left', 'top', 'right', 'bottom'] } }, unsure: SA },
+  required: ['title', 'blocks', 'unsure'],
+};
+
 // Minimal JSON-schema subset validator: type, enum, required, properties, items.
 export function validate(schema, v, p = '$') {
   const errs = [];

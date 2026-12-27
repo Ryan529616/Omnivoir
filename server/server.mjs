@@ -8,15 +8,26 @@ import { spawn } from 'child_process';
 import { config, ROOT } from './config.mjs';
 import { settings, change, defaults, ANSWERS, PENS } from './settings.mjs';
 import { relevel } from './agent/live.mjs';
+import { openVoice, voiceCheck } from './agent/voice.mjs';
+import { hasRecognizer, transcribe } from './agent/transcribe.mjs';
+import { hasSpeaker, synthesize } from './agent/synthesize.mjs';
 import * as agent from './agent/index.mjs';
 import * as store from './store.mjs';
+import * as slips from './slips.mjs';
+import * as slides from './slides.mjs';
 import * as lessons from './lessons.mjs';
 import * as shelves from './shelves.mjs';
 import * as backup from './backup.mjs';
-import { choose, inLanguage, language, say, LANGUAGES } from './locale.mjs';
+import * as sync from './sync.mjs';
+import { choose, inLanguage, language, say, LANGUAGES, MAC } from './locale.mjs';
 import { tidy, way } from './mindmap.mjs';
 import { simPage, SIM_CSP } from './simpage.mjs';
 import * as notes from './notes.mjs';
+import * as research from './research.mjs';
+import * as lab from './lab.mjs';
+import * as discovery from './discovery.mjs';
+import * as concepts from './concepts.mjs';
+import * as desk from './desk.mjs';
 
 const { InputError } = store;
 const TOKEN = crypto.randomBytes(32).toString('base64url');
@@ -52,7 +63,7 @@ function refuse(req, url) {
 }
 const send = (res, code, body, type = 'application/json; charset=utf-8', extra = {}) => {
   if (res.writableEnded || res.destroyed) return;
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', ...extra });
+  if (!res.headersSent) res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Cross-Origin-Resource-Policy': 'same-origin', 'Cross-Origin-Opener-Policy': 'same-origin', ...extra });
   res.end(type.startsWith('application/json') && !Buffer.isBuffer(body) ? JSON.stringify(body) : body);
 };
 function readBody(req) {
@@ -70,15 +81,24 @@ function readBody(req) {
 /* ---------- helpers ---------- */
 const attr = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const clip = (s, n) => String(s ?? '').slice(0, n);
-function decodeImage(b64) {
-  if (typeof b64 !== 'string' || !b64 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) throw new InputError('沒有收到框選的圖。');
+function decodeImage(b64, photo) {
+  if (typeof b64 !== 'string' || !b64 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) throw new InputError(photo ? '沒有收到照片。' : '沒有收到框選的圖。');
   const buf = Buffer.from(b64, 'base64');
-  if (buf.length > config.maxCropBytes) throw new InputError('框選的圖太大，請把框縮小。', 'too-big');
+  if (buf.length > config.maxCropBytes) throw new InputError(photo ? '照片太大。' : '框選的圖太大，請把框縮小。', 'too-big');
+  if (photo && !(buf[0] === 0xff && buf[1] === 0xd8)) throw new InputError('打不開這張照片。');
   if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]))) return { buf, mime: 'image/png', ext: 'png' };
   if (buf[0] === 0xff && buf[1] === 0xd8) return { buf, mime: 'image/jpeg', ext: 'jpg' };
   throw new InputError('框選的圖不是 PNG 或 JPEG。');
 }
 const sourceLine = (rec, box) => `${rec.name}，第 ${box.page} 頁，框 [${box.rect.map(x => Math.round(x)).join(', ')}] ${rec.kind === 'pdf' ? 'pt（PDF 座標，原點在左下）' : 'px（圖片座標，原點在左上）'}`;
+/** WebKit gives up on an answer that is silent for a minute, so after 20 seconds the answer begins, with empty lines; an error then comes as {error} in it. */
+function beat(res) {
+  const t = setInterval(() => {
+    if (res.writableEnded || res.destroyed) return;
+    if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
+    res.write('\n');
+  }, 20000); return () => clearInterval(t);
+}
 /** One model call at a time per slot; the call stops when the browser closes the request. */
 async function withCall(res, fn) {
   if (active >= config.maxConcurrentCalls) throw new agent.AgentError('busy', `同時最多 ${config.maxConcurrentCalls} 個提問，請等前一個答完。`);
@@ -86,7 +106,8 @@ async function withCall(res, fn) {
   if (res.destroyed) { active--; throw new agent.AgentError('cancelled', '已停止。'); }
   const ctl = new AbortController(), onClose = () => { if (!res.writableEnded) ctl.abort(); };
   res.on('close', onClose);
-  try { return await fn(ctl.signal); } finally { active--; res.off('close', onClose); }
+  const quiet = beat(res);
+  try { return await fn(ctl.signal); } finally { quiet(); active--; res.off('close', onClose); }
 }
 /** An answer sent as JSON lines while it is made: whatever `tell` gets, then the result or {error}. Problems before the first line are normal error answers. */
 function inLines(res, fn) {
@@ -118,7 +139,7 @@ const openWith = tell => ({
 const modeOf = b => (b.mode === 'private' ? 'private' : 'normal');
 const publicChat = ({ session, ...c }) => c;
 /** Has the code of the server been replaced since it started? Then the page is newer than what answers it. */
-const CODE = () => [...fs.readdirSync(config.codeDir, { recursive: true }).filter(f => f.endsWith('.mjs')).map(f => path.join(config.codeDir, f)), path.join(ROOT, 'web/lesson-core.js'), path.join(ROOT, 'web/expr.js')];
+const CODE = () => [...fs.readdirSync(config.codeDir, { recursive: true }).filter(f => f.endsWith('.mjs')).map(f => path.join(config.codeDir, f)), path.join(ROOT, 'web/lesson-core.js'), path.join(ROOT, 'web/expr.js'), path.join(ROOT, 'web/desk-job.js')];
 const born = Date.now(), print = f => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex'), began = new Map(CODE().map(f => [f, print(f)]));
 const outdated = () => { try { return CODE().some(f => fs.statSync(f).mtimeMs > born && began.get(f) !== print(f)); } catch { return false; } };
 
@@ -127,6 +148,12 @@ const lessonNow = async id => { const ver = lessons.version(id); return { ...awa
 
 /* ---------- api ---------- */
 const api = {
+  'POST /api/voice/check': (_,res) => withCall(res, voiceCheck),
+  'POST /api/voice/local': () => ({available:hasRecognizer(),speaker:hasSpeaker()}),
+  'POST /api/voice/synthesize': (b,res) => withCall(res,signal=>synthesize(b,signal)),
+  'POST /api/voice/transcribe': (b,res) => withCall(res,signal=>transcribe(b,signal)),
+  'POST /api/voice/turn': (b,res) => withCall(res,signal=>agent.voiceTurn(b,signal)),
+  'POST /api/voice/session': (b,res) => inLines(res, (tell,signal) => openVoice(b,tell,signal)),
   'GET /api/status': async () => ({ ...await agent.status(), notes: notes.notesNow(), folders: { data: config.dataDir }, limits: { pdf: config.maxPdfBytes, image: config.maxImageBytes, question: config.maxQuestionChars } }),
 
   /* lessons: written by the user's own agent, shown and changed here */
@@ -162,16 +189,37 @@ const api = {
   'GET /api/backup': async () => backup.info(),
   'GET /api/backup/late': async () => ({ days: await backup.overdue() }),
   'POST /api/backup': async b => backup.choose(b),
+  'POST /api/backup/graph': b => backup.includeGraph(b),
+  'POST /api/backup/sync': async b => backup.sync(b),
+  /** What came from other computers since the page asked last. `look`: see first whether there is more, but do not keep the page waiting. */
+  'POST /api/news': async b => { if (b.look) await Promise.race([backup.look(), new Promise(r => setTimeout(r, 6000).unref())]); return { on: backup.syncing(), ...sync.since(+b.n || 0) }; },
   'POST /api/backup/now': async () => { await backup.run(); return backup.info(); },
   'POST /api/backup/restore': async b => { const r = await backup.restore(b); await backup.run(); return { ...r, ...await backup.info() }; },
   'POST /api/place': async b => ({ path: await backup.place(b.path) }),
 
   /* the folder of the user's own notes: found, looked at, chosen; and an answer kept there as a new note */
+  'POST /api/research/records': b => research.records(b),
+  'POST /api/research/library': b => research.library(b),
+  'POST /api/research/ask': (b,res) => withCall(res,signal => research.ask(b,decodeImage,signal)),
+  'GET /api/lab':()=>lab.read(),
+  'POST /api/lab':b=>lab.change(b),
+  'POST /api/lab/check':b=>lab.refresh(b.id),
+  'POST /api/lab/pack':b=>lab.fetchPack(b),
+  'GET /api/discover': () => ({ ...discovery.load(), local: false,
+  }),
+  'POST /api/discover/map': b => { const g=discovery.change(b);backup.touch();return g; },
+  'POST /api/discover/extract': (b,res) => withCall(res,signal=>discovery.extract(b,decodeImage,agent.extractKnowledge,signal)),
+  'POST /api/concepts': concepts.gather,
+  'POST /api/concepts/make': (b, res) => withCall(res, signal => concepts.make(b, agent.concepts, signal)),
+  'POST /api/concepts/link': (b, res) => withCall(res, signal => concepts.link(b, agent.conceptLinks, signal)),
+  'POST /api/discover/catalog': discovery.catalog,
+  'POST /api/discover/search': discovery.search,
+  'POST /api/discover/pdf': async (b, res) => send(res, 200, await discovery.pdf(b.ref), 'application/pdf'),
   'GET /api/notes': async () => { await notes.refresh(true); return { notes: notes.notesNow(), usual: notes.usual() }; },
   'POST /api/notes': async b => { const s = change({ notes: notes.usable(b.folder) }); await notes.refresh(true); return { settings: s, notes: notes.notesNow() }; },
   'POST /api/note': async (b, res, visit) => {
     const { rec, box, turn } = store.findTurn(b, visit), text = clip(b.text, 100000).trim(), page = box?.page || turn.page || 1, pic = box && store.cropData(b.sha, box.id, visit); if (!text) throw new InputError('格式不對。');
-    const file = notes.keep({ title: `${clip(turn.question, 48)} (${clip(rec.name.replace(/\.(pdf|png|jpe?g|webp)$/i, ''), 60)}, p. ${page})`, text, image: pic?.buf, ext: pic && path.extname(pic.name).slice(1), head: { source: rec.name, page, created: new Date().toISOString().slice(0, 10), model: turn.model, status: 'draft' } });
+    const file = notes.keep({ title: `${clip(turn.question, 48)} (${clip(rec.name.replace(/\.(pdf|pptx?|ppsx?|png|jpe?g|webp)$/i, ''), 60)}, p. ${page})`, text, image: pic?.buf, ext: pic && path.extname(pic.name).slice(1), head: { source: rec.name, page, created: new Date().toISOString().slice(0, 10), model: turn.model, status: 'draft' } });
     const now = store.setTurn(b, { note: { file, at: new Date().toISOString() } }, visit, false); return { file, ...(now.chat ? { chat: publicChat(now.chat) } : now) };
   },
 
@@ -185,7 +233,7 @@ const api = {
     return { doc: { sha256: b.sha256, ...(rec || mem), boxes: [...rec?.boxes || [], ...mem?.boxes || []], chats, map: rec?.map, pmap: mem?.map } };
   },
   /** How much was done with files opened before, for the start page: {sha256: {marks, asks}}. */
-  'POST /api/counts': async b => ({ counts: Object.fromEntries((Array.isArray(b.list) ? b.list : []).slice(0, 30).map(o => (o?.lesson ? [String(o.sha), store.counts(o.sha, lessons.records(o.lesson).map(r => r.sha))] : [String(o), store.counts(o)]))) }),
+  'POST /api/counts': async b => ({ counts: Object.fromEntries((Array.isArray(b.list) ? b.list : []).slice(0, 30).map(o => (/^lesson /.test(o?.sha) ? [o.sha, shelves.tally({ sha: o.sha, kind: 'lesson' })] : o?.lesson ? [String(o.sha), store.counts(o.sha, lessons.records(o.lesson).map(r => r.sha))] : [String(o), store.counts(o)]))) }),
   /** Yes, no or always (for this conversation) to something the user's own agent wants to do. */
   'POST /api/allow': async b => {
     const done = asking.get(b.id); if (!done) throw new InputError('這個詢問已經結束了。', 'gone');
@@ -193,9 +241,30 @@ const api = {
     done(b.answer); return { ok: true };
   },
   'POST /api/leave': async (b, res, visit) => { for (const id of store.forgetVisit(visit)) agent.forget(id); return { ok: true }; },
-  'POST /api/mark': async b => ({ mark: store.putMark(b.doc, b.mark, Object.keys(PENS)) }),
+  'POST /api/mark': async b => ({ mark: store.putMark(b.doc, b.mark, Object.keys(PENS), b.set) }),
+  // A slip: a note made from photos. With `photos` it is a new one; without, what was changed by hand: its place, or what stands on it.
+  'POST /api/slip': async b => {
+    if (b.doc?.kind !== 'pdf') throw new InputError('便利貼只能貼在 PDF 上。'); const pages = +b.doc.pages || 1;
+    if (b.photos) {
+      if (!Array.isArray(b.photos) || !b.photos.length || b.photos.length > slips.MOST) throw new InputError(`一次最多 ${slips.MOST} 張照片。`);
+      const all = b.photos.map(p => ({ img: decodeImage(p.data, '照片'), id: slips.photoId(), w: Math.max(1, Math.min(9999, Math.trunc(+p.w) || 1)), h: Math.max(1, Math.min(9999, Math.trunc(+p.h) || 1)) }));
+      return { slip: store.putSlip(b.doc, { ...slips.fresh(b.slip, all.map(({ id, w, h }) => ({ id, w, h }))), ...slips.cleanPlace(b.slip, pages) }, all.map(p => p.img.buf)) };
+    }
+    const { x, y, w, ...old } = store.getSlip(b.doc.sha256, b.slip?.id), s = b.slip;
+    return { slip: store.putSlip(b.doc, { ...old, ...slips.cleanPlace({ x, y, w, ...old, ...s }, pages), ...(typeof s.title === 'string' && { title: clip(s.title, 80).trim() }), ...(s.blocks && { blocks: slips.cleanBlocks(s.blocks, old.photos.length) }), ...(Array.isArray(s.unsure) && { unsure: s.unsure.map(u => clip(u, 600)).slice(0, 8) }) }) };
+  },
+  /** A model writes a slip out of its photos. Where it lies may have changed meanwhile; what stands on it is replaced. */
+  'POST /api/slip/write': async (b, res) => {
+    const s = store.getSlip(b.doc?.sha256, b.id), view = b.view ? decodeImage(b.view) : null, wish = clip(b.wish, 600).trim();
+    return withCall(res, async signal => {
+      const out = await agent.slip({ name: clip(b.doc.name, 260), total: +b.doc.pages || 1, page: s.page, view: view && { mime: view.mime, data: b.view }, pageText: clip(b.pageText, config.maxPageTextChars), near: clip(b.near, config.maxOtherTextChars), photos: s.photos.map(p => ({ mime: 'image/jpeg', data: store.photo(b.doc.sha256, p.id).toString('base64') })), wish, model: b.model, hush: b.mode === 'private', signal });
+      const { unsure, ...now } = store.getSlip(b.doc.sha256, b.id), w = slips.written(out, now.photos.length);
+      return { slip: store.putSlip(b.doc, { ...now, title: w.title, blocks: w.blocks, ...(w.unsure.length && { unsure: w.unsure }), model: out.model, ...(wish && { wish }) }) };
+    });
+  },
+  'POST /api/photo/jpeg': async b => ({ data: await slips.jpeg(b.data) }),
   'POST /api/saved': async b => ({ saved: store.putSaved(b.doc, b.saved) }),
-  'POST /api/delete': async (b, res, visit) => { if (!['chat', 'box', 'mark'].includes(b.kind)) throw new InputError('格式不對。'); store.remove(b.kind, b.sha, b.id, visit); if (b.kind === 'chat') agent.forget(b.id); return { ok: true }; },
+  'POST /api/delete': async (b, res, visit) => { if (!['chat', 'box', 'mark', 'slip'].includes(b.kind)) throw new InputError('格式不對。'); store.remove(b.kind, b.sha, b.id, visit); if (b.kind === 'chat') agent.forget(b.id); return { ok: true }; },
   'POST /api/restore': async b => ({ item: publicChat(store.restore(b.sha, b.id)) }),
 
   // A question about a box. JSON lines: {step}, {ask}, {asked} while 一般 works, then {box, turnId} or {error}.
@@ -234,7 +303,7 @@ const api = {
     const pages = (Array.isArray(b.pages) ? b.pages : []).map(p => { const text = clip(p.text, left); left -= text.length; return { n: +p.n || 0, text }; }).filter(p => p.n && p.text);
     const images = (Array.isArray(b.images) ? b.images : []).slice(0, config.maxPaperImages).map(i => { const d = decodeImage(i.data); return { page: +i.page || 1, mime: d.mime, data: i.data }; });
     if (!pages.length && !images.length) throw new InputError('沒有收到文件內容，請重新開檔。');
-    const page = +b.page || 1, omitted = Math.max(0, +b.omitted || 0);
+    const page = +b.page || 1, omitted = Math.max(0, (+b.doc.pages || 1) - new Set([...pages.map(p=>p.n), ...images.map(i=>i.page)]).size);
     const quote = b.quote?.text ? { ...(+b.quote.page ? { page: +b.quote.page } : { from: ['marks', 'map'].includes(b.quote.from) ? b.quote.from : 'answer' }), text: clip(b.quote.text, 6000), ...(/^[\w-]{1,60}$/.test(b.quote.in || '') && !+b.quote.page ? { in: b.quote.in, at: Math.max(0, Math.trunc(+b.quote.at) || 0) } : {}), ...(b.quote.from === 'map' && !+b.quote.page && { names: clip(b.quote.names, 300), nodes: (Array.isArray(b.quote.nodes) ? b.quote.nodes : []).filter(x => /^n\d{1,6}$/.test(x)).slice(0, 60) }) } : null, look = b.doc.kind === 'lesson' && Array.isArray(b.look) ? b.look.filter(x => /^[\w-]{1,60}$/.test(x)).slice(0, 5) : [];
     // a conversation about a lesson goes on in the record it was begun in, also when another edition is open by now
     const eds = b.doc.kind === 'lesson' ? lessons.records(b.doc.lesson) : [], ed = eds.find(r => r.sha === b.doc.sha256)?.kind, home = eds.some(r => r.sha === b.home) ? b.home : b.doc.sha256, homeEd = eds.find(r => r.sha === home)?.kind;
@@ -250,11 +319,21 @@ const api = {
       const r = await agent.chat({ edition: ed && { now: ed, first: homeEd, names: lessons.EDITIONS }, name: clip(b.doc.name, 260), total: +b.doc.pages || 1, about: b.doc.kind === 'lesson' ? lessons.about(b.doc.lesson, useOpen) : '', pages, omitted, images, page, quote, question, history, kg, model: b.model, quick: b.quick === true, hush: mode === 'private', signal, onDelta: s => tell({ delta: s }),
         open: useOpen ? { ...openWith(tell), key: b.chatId, resume: session?.id, seen: session || { pages: [], images: [], turns: 0 }, name: say(`KG Reader：${clip(b.doc.name, 80)}`) } : null });
       const turn = { id: store.newId(), at: new Date().toISOString(), question, ...(quote ? { quote } : {}), ...(look.length ? { look } : {}), page, ...(ed && { ed }), mode, ...(b.quick === true && { quick: true }), answer: r.answer, ms: r.ms, model: r.model, ...(r.steps?.length ? { steps: r.steps } : {}),
-        sent: { text: pages.map(p => p.n), images: images.map(i => i.page), omitted, ...(kg.length ? { kg: kg.map(({ title, status }) => ({ title, status })) } : {}) } };
+        sent: { text: pages.map(p => p.n), images: images.map(i => i.page), added: r.sent, omitted, ...(kg.length ? { kg: kg.map(({ title, status, rid }) => ({ title, status, rid })) } : {}) } };
       const saved = store.addChatTurn({ doc: home === b.doc.sha256 ? b.doc : { sha256: home, kind: 'lesson' }, chatId: b.chatId, turn, mode, session: r.session && { vendor, ...r.session }, replace, visit, keep: mode === 'normal' || settings().keepPrivate });
       return { chat: publicChat(saved), turnId: turn.id };
     });
   },
+
+  /* The start page: conversations with the agent about no file in particular. JSON lines: {job} as it is now, then what happens, then {talk}. */
+  'GET /api/desk': async () => ({ list: desk.list() }),
+  'POST /api/desk/open': async b => ({ talk: desk.get(b.id) }),
+  'POST /api/desk/ask': (b, res) => inLines(res, async (tell, signal) => { desk.ask(b, { desk: agent.desk, handlers: openWith, broken: BROKEN }); return desk.follow(b.id, tell, signal); }),
+  'POST /api/desk/more': async b => ({ began: desk.ask(b, { desk: agent.desk, handlers: openWith, broken: BROKEN }) }),
+  'POST /api/desk/follow': (b, res) => inLines(res, (tell, signal) => desk.follow(b.id, tell, signal)),
+  'POST /api/desk/stop': async b => desk.stop(b.id),
+  'POST /api/desk/remove': async b => { const r = desk.remove(b.id); agent.restart(b.id); return r; },
+  'POST /api/desk/restore': async b => desk.restore(b.id),
 
   /** Draws the mind map of a file, or, with `under`, adds more points below one that is there. */
   'POST /api/map': async (b, res, visit) => {
@@ -277,7 +356,7 @@ const api = {
   'POST /api/dest': async (b, res, visit) => ({ box: store.setDest(b.sha, b.boxId, b.turnId, { understood: !!b.understood }, visit, false) }),
 
 };
-const HTTP = { input: 400, notes: 400, corrupt: 500, gone: 404, 'too-big': 413, busy: 429, auth: 503, missing: 503, limit: 429, timeout: 504, cancelled: 499, format: 502, failed: 502, unsafe: 500 };
+const HTTP = { input: 400, stale: 409, conflict: 409, network: 503, notes: 400, corrupt: 500, gone: 404, 'too-big': 413, busy: 429, auth: 503, missing: 503, limit: 429, timeout: 504, cancelled: 499, format: 502, failed: 502, unsafe: 500 };
 
 const DENY = {
   token: '伺服器重新啟動過，請重新整理這一頁再試。', host: '不接受這個網址。', origin: '不接受其他網頁的要求。', site: '不接受其他網頁的要求。',
@@ -292,19 +371,24 @@ const server = http.createServer(async (req, res) => {
       if (crop) { const c = store.cropData(crop[1], crop[2], req.headers['x-kgr-visit']); return send(res, 200, c.buf, c.name.endsWith('.png') ? 'image/png' : 'image/jpeg'); }
       const pic = req.method === 'GET' && url.pathname.match(/^\/api\/lesson\/([a-z0-9-]{2,61})\/([\w-]+\.(svg|png|jpg|webp))$/i);
       if (pic) return send(res, 200, lessons.file(pic[1], 'image', pic[2]), { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[pic[3].toLowerCase()]);
+      const shot = req.method === 'GET' && url.pathname.match(/^\/api\/photo\/([a-f0-9]{64})\/([a-z0-9]{6,40})$/);
+      if (shot) return send(res, 200, store.photo(shot[1], shot[2]), 'image/jpeg', { 'Cache-Control': 'private, max-age=86400' });
       const pdf = req.method === 'GET' && url.pathname.match(/^\/api\/lesson\/([a-z0-9-]{2,61})\/source\/([\w-]{1,41})$/);
       if (pdf) return send(res, 200, lessons.sourceFile(pdf[1], pdf[2]), 'application/pdf');
+      const deck = url.pathname.match(/^\/api\/slides\/([a-f0-9]{64})$/);
+      if (deck && req.method === 'GET') return send(res, 200, slides.pdf(deck[1]), 'application/pdf');
+      if (deck && req.method === 'POST') { const quiet = beat(res); try { return send(res, 200, await slides.make(req, { sha: deck[1], name: url.searchParams.get('name') })); } finally { quiet(); } }
       const fn = api[`${req.method} ${url.pathname}`];
       if (!fn) return send(res, 404, { error: { code: 'none', message: say('沒有這個功能。') } });
       const visit = /^[a-z0-9]{6,40}$/.exec(req.headers['x-kgr-visit'] || '')?.[0] || 'none';
-      const out = await fn(req.method === 'POST' ? await readBody(req) : {}, res, visit); if (req.method === 'POST' && !/backup|place|shelves$|counts$|notes$/.test(url.pathname)) backup.touch();
-      return res.headersSent ? undefined : send(res, 200, out);
+      const out = await fn(req.method === 'POST' ? await readBody(req) : {}, res, visit); if (req.method === 'POST' && !/backup|place|shelves$|counts$|notes$|news$|doc$|^\/api\/(?:research|discover|voice)\//.test(url.pathname)) backup.touch();
+      return res.writableEnded ? undefined : send(res, 200, out);
     }
     if (req.method !== 'GET') return send(res, 405, { error: { code: 'none', message: say('不支援。') } });
     if (url.pathname === '/health') return send(res, 200, { app: 'kg-reader' });
     if (url.pathname === '/') {
       choose(config.language || settings().ui, req.headers['accept-language']);
-      return send(res, 200, inLanguage('web/index.html', fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8')).replace('%LANG%', language() === 'zh' ? 'zh-Hant' : language()).replace('%TOKEN%', TOKEN).replace('%SETTINGS%', () => attr(JSON.stringify({ settings: settings(), defaults: defaults(), has: { own: !!config.own, notes: config.notes.name, lessons: !!config.own || lessons.list().length > 0, answers: ANSWERS, languages: LANGUAGES, version: config.version } }))), TYPES['.html'], { 'Content-Security-Policy': CSP });
+      return send(res, 200, inLanguage('web/index.html', fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8')).replace('%LANG%', language() === 'zh' ? 'zh-Hant' : language()).replace('%TOKEN%', TOKEN).replace('%SETTINGS%', () => attr(JSON.stringify({ settings: settings(), defaults: defaults(), has: { own: !!config.own, mac: MAC, notes: config.notes.name, maker: !!config.maker, talk: hasRecognizer(), lessons: !!config.maker || lessons.list().length > 0, answers: ANSWERS, languages: LANGUAGES, version: config.version } }))), TYPES['.html'], { 'Content-Security-Policy': CSP });
     }
     const sim = url.pathname.match(/^\/sim\/([a-z0-9-]{2,61})\/([\w-]+\.html)$/);
     if (sim) return send(res, 200, simPage(lessons.file(sim[1], 'sim', sim[2]).toString('utf8'), url.searchParams.get('lang')), TYPES['.html'], { 'Content-Security-Policy': SIM_CSP, 'X-Frame-Options': 'SAMEORIGIN' });
@@ -318,12 +402,12 @@ const server = http.createServer(async (req, res) => {
     send(res, HTTP[e.code] && known ? HTTP[e.code] : 500, { error: { code: known ? e.code : 'internal', message: say(known ? e.message : BROKEN), detail: known && e.code === 'limit' ? clip(e.detail, 200) : undefined } });
   }
 });
-server.requestTimeout = 60000; server.headersTimeout = 15000;
+server.requestTimeout = 300000; server.headersTimeout = 15000;
 
 /* ---------- start ---------- */
 function openBrowser(u) {
   if (!config.openBrowser) return;
-  if (process.platform === 'win32') spawn('rundll32', ['url.dll,FileProtocolHandler', u], { detached: true, stdio: 'ignore' }).unref();
+  const [f, a] = { win32: ['rundll32', ['url.dll,FileProtocolHandler', u]], darwin: ['open', [u]], linux: ['xdg-open', [u]] }[process.platform] || []; if (f) { const child=spawn(f,a,{detached:true,stdio:'ignore'});child.on('error',()=>console.log(u));child.unref(); }
 }
 const isOurs = p => new Promise(ok => {
   const r = http.get({ host: config.host, port: p, path: '/health', timeout: 1500 }, s => { let t = ''; s.on('data', d => { t += d; }); s.on('end', () => ok(t.includes('"kg-reader"'))); });
@@ -344,7 +428,7 @@ listen().then(ok => {
   if (!ok) return;
   const u = `http://127.0.0.1:${port}/`;
   console.log(config.app ? 'KGR_READY ' + u : say(`KG Reader 已啟動：${u}\n關掉這個視窗就會停止。`));
-  notes.refresh(); backup.begin(); openBrowser(u);
+  notes.refresh(); backup.begin(); lab.begin(); openBrowser(u);
   if (config.app) { // the program's end closes this input; running questions are stopped first
     const end = () => { server.close(); server.closeAllConnections(); setTimeout(() => process.exit(0), 300); };
     process.stdin.on('end', end).on('error', end).resume();

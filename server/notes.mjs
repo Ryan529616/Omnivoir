@@ -36,12 +36,13 @@ const STOP = new Set(('the and for with that this are from into its not can use 
   + '解釋 這個 這張 這是 個公 公式 符號 號各 各是 是什 什麼 為什 麼這 這樣 樣設 設計 哪裡 如何 怎麼 請問 說明 圖中 本頁 我們 可以 以及 因為 所以 如果 就是 不是 沒有 一個 其中').split(' '));
 // Two-character pieces that contain one of these are grammar, not a topic (的作, 用是, 一顆 …).
 const GRAMMAR = /[的了是在和與及或會把被很也就都這那個一要有不為以之其到從而並後前時再只能可將則於由各每顆張條對比更最所若如嗎呢什麼怎樣哪]/;
-/** Words of three letters or more, and pairs of characters for Chinese, Japanese and Korean, which are written without spaces or with endings. */
+/** Words of two letters or more, and pairs of characters for Chinese, Japanese and Korean, which are written without spaces or with endings. */
 export function tokenize(s) {
-  s = String(s || '').toLowerCase(); const toks = [];
+  s = String(s || '').toLowerCase();
+  const toks = [...s.matchAll(/\b(?:[qkv]|\d+(?:\.\d+)?\s*-?\s*nm)\b/g)].map(m=>m[0].replace(/[\s-]/g,''));
   for (const w of s.match(/[\p{L}--[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]](?:[[\p{L}\p{N}+\-]--[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]]*[[\p{L}\p{N}]--[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]])?/gv) || []) {
-    if (w.length >= 3) toks.push(w);
-    if (w.includes('-')) for (const p of w.split('-')) if (p.length >= 3) toks.push(p);
+    if (w.length >= 2 && w!=='nm') toks.push(w);
+    if (w.includes('-')) for (const p of w.split('-')) if (p.length >= 2) toks.push(p);
   }
   for (const run of s.match(/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー\p{sc=Hangul}]{2,}/gu) || []) for (let i = 0; i < run.length - 1; i++) { const b = run.slice(i, i + 2); if (!GRAMMAR.test(b)) toks.push(b); }
   return toks.filter(t => !STOP.has(t));
@@ -55,7 +56,10 @@ function put(at, rel, text, stamp) {
   const { body, status, aliases } = parts(text), title = titleOf(body, rel), i = at.docs.length, tf = new Map(); for (const t of tokenize(body)) tf.set(t, (tf.get(t) || 0) + 1);
   // title, file name and aliases, each as its own list of words; a code in front of a title (3.2｜Bias) is dropped
   const names = [...new Set([title.replace(/^[^｜]*｜/, ''), path.basename(rel, '.md'), ...aliases])].map(x => [...new Set(tokenize(x))]).filter(x => x.length);
-  at.docs.push({ path: rel, title, status, len: body.length, names }); at.files.set(rel, { i, stamp }); at.n++;
+  // A short name can live only in the filename or frontmatter.
+  for (const t of names.flat()) if (!tf.has(t)) tf.set(t, 1);
+  const links = [...new Set([...body.matchAll(/\[\[([^\]|#\n]+)(?:[|#][^\]\n]*)?\]\]/g)].map(m => m[1].trim().toLowerCase().replace(/\.md$/,'')))];
+  at.docs.push({ path: rel, title, status, len: body.length, names, links, aliases }); at.files.set(rel, { i, stamp }); at.n++;
   for (const [t, f] of tf) { const l = at.post.get(t), v = i * 1024 + Math.min(f, 1023); if (l) l.push(v); else at.post.set(t, [v]); }
 }
 function drop(at, rel) { const f = at.files.get(rel); if (!f) return; at.docs[f.i] = null; at.files.delete(rel); at.n--; at.gone++; }
@@ -99,7 +103,7 @@ function excerpt(body, terms, n = 1300) {
  * The notes closest to a question. Those marked needs-source are returned without an excerpt: they are empty shells.
  * `loose`: for an agent that picks notes itself; also those that only share a word or two with the question.
  */
-export async function searchNotes(query, k = 3, { loose = false } = {}) {
+export async function searchNotes(query, k = 3, { loose = false, concept = false } = {}) {
   if (!place().folder) return []; await refresh(); if (!ix?.n) return [];
   const { docs, post, n } = ix, { less } = place(), count = new Map(); for (const t of tokenize(query)) count.set(t, (count.get(t) || 0) + 1);
   const df = new Map([...count.keys()].map(t => [t, (post.get(t) || []).reduce((a, v) => a + (docs[Math.floor(v / 1024)] ? 1 : 0), 0)]));
@@ -107,17 +111,31 @@ export async function searchNotes(query, k = 3, { loose = false } = {}) {
   const idf = t => Math.log(1 + n / (1 + (df.get(t) ?? post.get(t)?.length ?? 0))), q = [...count.keys()].filter(t => df.get(t)).sort((a, b) => idf(b) * Math.log(1 + count.get(b)) - idf(a) * Math.log(1 + count.get(a))).slice(0, 24); if (!q.length) return [];
   const sum = new Map(); for (const t of q) for (const v of post.get(t)) { const i = Math.floor(v / 1024), f = v % 1024; if (!docs[i]) continue; const x = sum.get(i) || { s: 0, hits: 0, rare: false }; x.s += idf(t) * (1 + Math.log(f)); x.hits++; if (f >= 3 && df.get(t) <= 8 && /^[a-z]{4,}$/.test(t)) x.rare = true; sum.set(i, x); }
   const scored = [];
+  const normalName = s => s.normalize('NFKC').trim().toLowerCase().replace(/[\s_–-]+/g,' ');
+  const phrase = concept && normalName(query);
   docs.forEach((d, i) => {
     if (!d) return; let { s, hits, rare } = sum.get(i) || { s: 0, hits: 0, rare: false };
     // how much of one of its names the question contains: "Differential Pair" 1.0, "Gate-Induced Drain Leakage" with only "drain" 0.25
     let cover = 0; for (const name of d.names) { if (!name.some(t => count.has(t))) continue; const all = name.reduce((a, t) => a + idf(t), 0), got = name.reduce((a, t) => a + (count.has(t) ? idf(t) : 0), 0); if (got / all > cover) cover = got / all; }
     // a note must match by most of a name, or share at least half of the words asked for, or be one of the few that keep using a rare technical word; a few shared words are a coincidence
-    const named = cover >= 0.6; if (loose ? !hits : !named && !rare && (hits < 5 || hits < q.length / 2)) return;
-    s = (s + (named ? 30 * cover : rare ? 15 : 0)) / Math.sqrt(1 + d.len / 4000); if (less && d.path.startsWith(less)) s *= 0.6; scored.push([s, d]);
+    const named = cover >= 0.6 || (q.length === 1 && d.names.some(parts => parts.includes(q[0]))); if (loose ? !hits : !named && !rare && (hits < 5 || hits < q.length / 2)) return;
+    s = (s + (named ? 30 * Math.max(0.75, cover) : rare ? 15 : 0)) / Math.sqrt(1 + d.len / 4000); if (less && d.path.startsWith(less)) s *= 0.6; if (!loose && ['needs-source','superseded'].includes(d.status)) s *= 0.5;
+    // A reader looking up a term should reach the topic itself before a
+    // long page that happens to use the word repeatedly. Leave chat ranking alone.
+    if (phrase) {
+      const name = normalName(d.title.replace(/^[^｜]*｜/,''));
+      const exact = [name,...d.aliases.map(normalName),normalName(path.basename(d.path,'.md'))].includes(phrase);
+      const starts = name.startsWith(phrase) && !/[a-z0-9]/.test(name[phrase.length] || '');
+      s += exact ? 32 : starts ? 20 : name.includes(phrase) ? 6 : 0;
+      if (d.status === 'reviewed') s += 2;
+      if (['needs-source','superseded'].includes(d.status)) s *= 0.35;
+    }
+    scored.push([s, d]);
   });
   scored.sort((a, b) => b[0] - a[0]); const top = scored[0]?.[0] || 0;
   return scored.filter(([s]) => s >= (loose ? 0 : Math.max(18, top * 0.45))).slice(0, k).map(([score, d]) => ({ path: d.path, title: d.title, status: d.status, rid: ridOf(d.path), score: +score.toFixed(1), excerpt: d.status === 'needs-source' ? '' : excerpt(note(d.path)?.body || '', q) }));
 }
+
 
 /* ---------- an answer as a new note ---------- */
 const HERE = 'KG Reader';

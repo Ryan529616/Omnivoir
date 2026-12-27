@@ -9,8 +9,8 @@ namespace KgReader;
 
 sealed class ReaderWindow : Form
 {
-    static string Filter => T("PDF 或圖片", "PDF or image") + "|*.pdf;*.png;*.jpg;*.jpeg;*.webp|" + T("所有檔案", "All files") + "|*.*";
-    static readonly string[] Types = [".pdf", ".png", ".jpg", ".jpeg", ".webp"], Kept = ["undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll"];
+    static string Filter => T("PDF、PowerPoint 或圖片", "PDF, PowerPoint or image") + "|*.pdf;*.pptx;*.ppsx;*.ppt;*.pps;*.png;*.jpg;*.jpeg;*.webp|" + T("所有檔案", "All files") + "|*.*";
+    static readonly string[] Types = [".pdf", ".pptx", ".ppsx", ".ppt", ".pps", ".png", ".jpg", ".jpeg", ".webp"], Kept = ["undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll"];
 
     readonly ReaderApp app; readonly WebView2 view = new() { Dock = DockStyle.Fill, Visible = false }; readonly Label note = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Microsoft JhengHei UI", 11), UseMnemonic = false };
     string? address, first; readonly bool resume; bool leaving, hiding; TaskCompletionSource<bool>? asked; FormWindowState before; int quiet;
@@ -96,7 +96,18 @@ sealed class ReaderWindow : Form
         w.NavigationStarting += (_, e) => { if (address == null || !e.Uri.StartsWith(address, StringComparison.Ordinal)) { e.Cancel = true; if (e.IsUserInitiated) Outside(e.Uri); } };
         w.NavigationCompleted += (_, e) => { if (e.IsSuccess) { note.Text = ""; view.Visible = true; note.Visible = false; if (!Program.Test && ActiveForm == this) view.Focus(); } else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Say(T("連不上閱讀器的伺服器。", "The reader's server does not answer."), true); };
         w.NewWindowRequested += (_, e) => { e.Handled = true; Outside(e.Uri); };
-        w.PermissionRequested += (_, e) => { e.State = Ours(e.Uri) && e.PermissionKind is CoreWebView2PermissionKind.FileReadWrite or CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; };
+        w.PermissionRequested += (_, e) =>
+        {
+            // Let WebView ask on a user gesture. Never remember a microphone grant.
+            if (e.PermissionKind == CoreWebView2PermissionKind.Microphone && !Program.Test &&
+                e.IsUserInitiated && Ours(e.Uri) && Ours(w.Source))
+            {
+                e.SavesInProfile = false;
+                e.State = CoreWebView2PermissionState.Default;
+                return;
+            }
+            e.State = Ours(e.Uri) && e.PermissionKind is CoreWebView2PermissionKind.FileReadWrite or CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+        };
         w.ContextMenuRequested += (_, e) =>
         {
             for (int i = e.MenuItems.Count - 1; i >= 0; i--) if (!Kept.Contains(e.MenuItems[i].Name)) e.MenuItems.RemoveAt(i);
@@ -147,7 +158,7 @@ sealed class ReaderWindow : Form
         string? S(string k) => m[k]?.GetValue<string>(); int id = m["id"]?.GetValue<int>() ?? 0;
         switch (S("do"))
         {
-            case "ready": Ready = true; if (first is { } f) { first = null; Open(f); } else if (resume && quiet++ == 0) Tell(new { @do = "resume" }); if (!Program.Test && ActiveForm == this) view.Focus(); break;
+            case "ready": Ready = true; if ((first ?? File) is { } f) { first = null; Open(f); } else if (resume && quiet++ == 0) Tell(new { @do = "resume" }); if (!Program.Test && ActiveForm == this) view.Focus(); break;
             case "pick": BeginInvoke(() => { if (!IsDisposed) Give(id, PickFile(this)); }); break; // not inside the page's call: a dialog keeps its own message loop
             case "folder": var at = S("path"); BeginInvoke(() => { if (!IsDisposed) Tell(new { id, path = PickFolder(this, at) }); }); break;
             case "file": Give(id, S("path")); break;

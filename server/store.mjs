@@ -3,6 +3,7 @@
 import fs from 'fs';
 import path from 'path';
 import { config } from './config.mjs';
+import { full, mark, merge, same } from './merge.mjs';
 
 export class InputError extends Error { constructor(m, code = 'input') { super(m); this.code = code; } }
 const SHA = /^[a-f0-9]{64}$/, ID = /^[a-z0-9]{6,40}$/;
@@ -36,10 +37,22 @@ export function cleanRect(r) {
 
 const blank = doc => ({ v: 1, sha256: doc.sha256, name: str(doc.name, 260), size: +doc.size || 0, kind: ['image', 'lesson'].includes(doc.kind) ? doc.kind : 'pdf', pages: +doc.pages || 1, createdAt: new Date().toISOString(), boxes: [] });
 const open = doc => getDoc(checkSha(doc.sha256)) || blank(doc);
+/** Writes a record, with the times of what changed in it, for other computers. */
+const put = rec => writeJson(docFile(rec.sha256), mark(getDoc(rec.sha256), rec));
 function save(rec, doc) {
   if (rec.memory) return;
   rec.name = str(doc?.name, 260) || rec.name; rec.updatedAt = new Date().toISOString();
-  writeJson(docFile(rec.sha256), rec);
+  put(rec);
+}
+/** One question after another, also when the clock was set back or the one before was asked on another computer. */
+const follow = (turns, t) => { const last = Date.parse(turns.at(-1)?.at); if (last >= Date.parse(t.at)) t.at = new Date(last + 1).toISOString(); turns.push(t); };
+
+/** The pictures a record needs, by their place in the data folder. */
+export const pictures = rec => new Set([...(rec?.boxes || []).map(b => b.crop), ...(rec?.slips || []).flatMap(s => s.photos.map(p => `photos/${rec.sha256}/${p.id}.jpg`))]);
+/** What another computer has about a file, merged into what is here; its pictures must be here already. False when that changed nothing. */
+export function take(sha, theirs) {
+  const mine = getDoc(sha), all = merge(mine, theirs); if (mine ? same(all, mine) : !full(all) && !Object.values(all.log || {}).some(s => s < 0)) return false; // also what was only removed there: an older copy may still have it
+  writeJson(docFile(sha), all); const left = pictures(all); for (const f of pictures(mine)) if (!left.has(f)) fs.rmSync(at(f), { force: true }); return true;
 }
 
 /* Private questions that are not to be kept live only here: per page visit and document, never on disk. */
@@ -62,7 +75,7 @@ export function addTurn({ doc, box, image, ext, turn, visit, keep = true }) {
     rec.boxes.push(b);
   }
   if (turn.correction && b.turns.length) b.turns.at(-1).misread = true;
-  b.turns.push(turn);
+  follow(b.turns, turn);
   save(rec, doc);
   return b;
 }
@@ -79,7 +92,7 @@ export function addChatTurn({ doc, chatId, turn, mode, session, replace, visit, 
   let c = old?.chat;
   if (!c) { c = { id: checkId(chatId), mode, createdAt: new Date().toISOString(), turns: [], ...(rec.memory ? { unsaved: true } : {}) }; rec.chats.push(c); }
   if (replace && c.turns.at(-1)?.id === replace) { const { alts = [], ...last } = c.turns.pop(); turn.alts = [...alts, last].slice(-9); }
-  c.turns.push(turn); if (session) c.session = session;
+  follow(c.turns, turn); if (session) c.session = session;
   save(rec, doc);
   return c;
 }
@@ -104,7 +117,7 @@ export function setDest(sha, boxId, turnId, patch, visit, keep = true) {
     const kept = open(rec); rec.boxes = rec.boxes.filter(b => b !== box); delete box.unsaved;
     writeCrop(box.crop, crops.get(box.crop)); crops.delete(box.crop); kept.boxes.push(box); rec = kept;
   }
-  writeJson(docFile(sha), rec);
+  put(rec);
   return box;
 }
 
@@ -118,13 +131,15 @@ export function setTurn(key, patch, visit, keep = true) {
   if (!key.chatId) return { box: setDest(key.sha, key.boxId, key.turnId, patch, visit, keep) };
   let { rec, chat, turn } = findTurn(key, visit); turn.dest = { ...(turn.dest || {}), ...patch }; if (rec.memory && !keep) return { chat };
   if (rec.memory) { const kept = open(rec); rec.chats = rec.chats.filter(c => c !== chat); delete chat.unsaved; (kept.chats ??= []).push(chat); rec = kept; }
-  writeJson(docFile(key.sha), rec); return { chat };
+  put(rec); return { chat };
 }
 
 /* highlighter */
+/** `set`: only these of it were changed on the page, whose copy may be older than what came in from another computer. */
 const count = (v, n) => { if (!Array.isArray(v) || !v.length || v.length > n) throw new InputError('標記的位置不對。'); return v; };
-export function putMark(doc, m, pens) {
+export function putMark(doc, m, pens, set) {
   const rec = open(doc), old = (rec.marks ??= []).findIndex(x => x.id === m?.id); checkId(m?.id);
+  if (old >= 0 && Array.isArray(set)) m = { ...rec.marks[old], ...Object.fromEntries(['color', 'note'].filter(k => set.includes(k)).map(k => [k, m[k]])) };
   if (!pens.includes(m.color)) throw new InputError('沒有這個顏色。');
   if (old < 0 && rec.marks.length >= 5000) throw new InputError('這份檔案的標記太多了。');
   // in a lesson a mark hangs on words, because its pages are laid out anew; the rectangles are only where they stood last
@@ -134,6 +149,17 @@ export function putMark(doc, m, pens) {
   save(rec, doc); return mark;
 }
 
+/* slips: notes made from photos. The photos lie next to the records, one file each. */
+const photoFile = (sha, id) => at('photos', checkSha(sha), checkId(id) + '.jpg');
+export const photo = (sha, id) => { try { return fs.readFileSync(photoFile(sha, id)); } catch (e) { if (e.code !== 'ENOENT') throw e; throw new InputError('找不到這張照片。', 'gone'); } };
+export const getSlip = (sha, id) => { const s = getDoc(sha)?.slips?.find(x => x.id === checkId(id)); if (!s) throw new InputError('這張便利貼已經不在了，請重新整理頁面。', 'gone'); return s; };
+/** `files`: the pictures of a new slip, in the order of its photos. */
+export function putSlip(doc, slip, files = []) {
+  const rec = open(doc), l = (rec.slips ??= []), i = l.findIndex(x => x.id === slip.id); if (i < 0 && l.length >= 500) throw new InputError('這份檔案的便利貼太多了。');
+  files.forEach((b, k) => { const f = photoFile(rec.sha256, slip.photos[k].id); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); });
+  if (i < 0) l.push(slip); else l[i] = slip; save(rec, doc); return slip;
+}
+
 /** Which state of the marks was last written into a PDF file, and its name. The file itself is written by the page. */
 export function putSaved(doc, s) {
   if (!/^[a-z0-9]{1,40}$/.test(s?.sig || '')) throw new InputError('格式不對。');
@@ -141,22 +167,24 @@ export function putSaved(doc, s) {
 }
 
 /* Deleting, and taking it back for as long as the server runs. */
-const LISTS = { chat: 'chats', box: 'boxes', mark: 'marks' }, bin = new Map();
+const LISTS = { chat: 'chats', box: 'boxes', mark: 'marks', slip: 'slips' }, bin = new Map();
 export function remove(kind, sha, id, visit) {
   const list = LISTS[kind], rec = [getDoc(sha), remembered(visit, sha)].find(r => r?.[list]?.some(x => x.id === checkId(id)));
   if (!rec) throw new InputError('已經不在了，請重新整理頁面。', 'gone');
-  const i = rec[list].findIndex(x => x.id === id), [item] = rec[list].splice(i, 1); let image;
+  const i = rec[list].findIndex(x => x.id === id), [item] = rec[list].splice(i, 1), shots = []; let image;
   if (kind === 'box' && !rec.memory) { try { image = fs.readFileSync(at(item.crop)); } catch { } }
+  if (kind === 'slip') for (const p of item.photos) try { shots.push([photoFile(sha, p.id), photo(sha, p.id)]); } catch { }
   save(rec);
-  if (image) fs.rmSync(at(item.crop), { force: true });
-  bin.set(id, { list, i, item, image, rec }); if (bin.size > 100) bin.delete(bin.keys().next().value);
+  if (image) fs.rmSync(at(item.crop), { force: true }); for (const [f] of shots) fs.rmSync(f, { force: true });
+  bin.set(id, { list, i, item, image, shots, rec }); if (bin.size > 100) bin.delete(bin.keys().next().value);
   return item;
 }
 export function restore(sha, id) {
   const b = bin.get(id); if (!b || b.rec.sha256 !== sha) throw new InputError('已經沒辦法復原。', 'gone');
-  const rec = b.rec.memory ? b.rec : getDoc(sha) || { ...b.rec, boxes: [], chats: [], marks: [] };
-  if (b.image) writeCrop(b.item.crop, b.image);
-  (rec[b.list] ??= []).splice(b.i, 0, b.item); save(rec); bin.delete(id);
-  return b.item;
+  const rec = b.rec.memory ? b.rec : getDoc(sha) || { ...b.rec, boxes: [], chats: [], marks: [], slips: [] };
+  if (b.image) writeCrop(b.item.crop, b.image); for (const [f, buf] of b.shots) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, buf); }
+  const list = (rec[b.list] ??= []), now = list.find(x => x.id === id), has = new Set((now?.turns || []).flatMap(t => [t, ...t.alts || []]).map(t => t.id)); // it may have come back already, from another computer
+  if (now?.turns) { now.turns.push(...b.item.turns.filter(t => !has.has(t.id))); now.turns.sort((x, y) => (x.at < y.at ? -1 : 1)); } if (!now) list.splice(b.i, 0, b.item);
+  save(rec); bin.delete(id); return now || b.item;
 }
 

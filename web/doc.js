@@ -4,6 +4,7 @@
 import * as pdfjs from '/vendor/pdfjs/legacy/build/pdf.min.mjs';
 import { letterHeight, splitWords, stretch } from './words.js';
 import { original, read } from './pdfsave.js';
+import { slidesPdf, makeSlides } from './api.js';
 pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/legacy/build/pdf.worker.min.mjs';
 
 export const CROP_LONG_EDGE = 1800;
@@ -24,12 +25,22 @@ async function encode(cv) {
 async function shot(cv) { const b = await blobOf(cv, 'image/jpeg', 0.86); return { blob: b, mime: b.type }; }
 const PAGE_LONG_EDGE = 1568;
 
-export async function openFile(file, limits) {
+const SLIDES = /\.(pptx?|ppsx?)$/i;
+/** A PowerPoint file is read as a PDF, but it stays itself: its record goes by the file, so the same slides have the same notes on every computer, whatever PDF is made there. `tell` says that it takes a while. */
+async function openSlides(file, limits, { tell, quiet }) {
+  if (file.size > limits.pdf) throw new DocError(`檔案太大（${mb(file.size)}），上限是 ${mb(limits.pdf)}。可以先把需要的幾頁另存成較小的檔案。`);
+  const buf = await file.arrayBuffer(), sha256 = hex(await crypto.subtle.digest('SHA-256', buf)); let pdf;
+  try { pdf = await slidesPdf(sha256); if (!pdf) { if (quiet) throw new DocError('later'); tell?.('正在把投影片轉成 PDF，第一次打開要等一下…'); await makeSlides(sha256, file.name, buf); pdf = await slidesPdf(sha256); } } catch (e) { throw e instanceof DocError ? e : new DocError(e.message); }
+  if (!pdf) throw new DocError('這個檔案打不開。'); const own = hex(await crypto.subtle.digest('SHA-256', pdf));
+  return { ...await openPdf(new Uint8Array(pdf), { name: file.name, size: file.size, sha256 }), slides: own }; // `slides`: the fingerprint of the PDF
+}
+/** `o.quiet`: only what can be had at once, for a picture nobody waits for. */
+export async function openFile(file, limits, o = {}) {
   const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
   const isPdf = new TextDecoder('latin1').decode(head).includes('%PDF-');
   const isImg = (head[0] === 0x89 && head[1] === 0x50) || (head[0] === 0xff && head[1] === 0xd8) || new TextDecoder('latin1').decode(head.slice(8, 12)) === 'WEBP';
-  if (!file.size) throw new DocError('這個檔案是空的。');
-  if (!isPdf && !isImg) throw new DocError('打不開這種檔案。請選 PDF，或 PNG、JPEG、WebP 圖片。');
+  if (!file.size) throw new DocError('這個檔案是空的。'); if (!isPdf && !isImg && SLIDES.test(file.name)) return openSlides(file, limits, o);
+  if (!isPdf && !isImg) throw new DocError('打不開這種檔案。請選 PDF、PowerPoint，或 PNG、JPEG、WebP 圖片。');
   const max = isPdf ? limits.pdf : limits.image;
   if (file.size > max) throw new DocError(`檔案太大（${mb(file.size)}），上限是 ${mb(max)}。可以先把需要的幾頁另存成較小的檔案。`);
   const buf = await file.arrayBuffer();
@@ -191,17 +202,28 @@ export function boxContext(t, rect) {
 
 /* ---------- related passages on other pages ---------- */
 const STOP = new Set('the and for with that this are from into its not can use used using one two all each figure fig table page where when which has have been was were will also shown show more than between value values 解釋 這個 什麼 為什 符號 公式 設計 各是 這樣 可以'.split(' '));
-const toks = s => { const o = []; s = s.toLowerCase(); for (const w of s.match(/[a-z][a-z0-9\-]{2,}/g) || []) o.push(w); for (const r of s.match(/[一-鿿]{2,}/g) || []) for (let i = 0; i < r.length - 1; i++) o.push(r.slice(i, i + 2)); return o.filter(t => !STOP.has(t)); };
+// Retain stand-alone attention symbols and process nodes, without rewarding
+// irrelevant substrings like "ir" in "first" or "5 nm" in "15 nm".
+const normalized = s => s.toLowerCase().replace(/\b(\d+(?:\.\d+)?)\s*-?\s*nm\b/g,'$1nm');
+function hasTerm(s,t) {
+  if (!/^(?:[a-z]{1,2}|\d+(?:\.\d+)?nm)$/.test(t)) return s.includes(t);
+  for (let i=s.indexOf(t);i>=0;i=s.indexOf(t,i+1)) {
+    if (!/[a-z0-9]/.test(s[i-1] || '') && !/[a-z0-9]/.test(s[i+t.length] || '')) return true;
+  }
+  return false;
+}
+const toks = s => { const o = []; s = normalized(s);
+  o.push(...(s.match(/\b(?:[qkv]|\d+(?:\.\d+)?nm)\b/g) || [])); for (const w of s.match(/[a-z][a-z0-9\-]+/g) || []) if (w!=='nm') o.push(w); for (const r of s.match(/[一-鿿]{2,}/g) || []) for (let i = 0; i < r.length - 1; i++) o.push(r.slice(i, i + 2)); return o.filter(t => !STOP.has(t)); };
 function rank(pages, query) {
   const q = [...new Set(toks(query))]; if (!pages.length || !q.length) return { list: [], w: new Map(), q };
-  const low = pages.map(([n, s]) => [n, s, s.toLowerCase()]), df = t => low.filter(([, , l]) => l.includes(t)).length;
+  const low = pages.map(([n, s]) => [n, s, normalized(s)]), df = t => low.filter(([, , l]) => hasTerm(l,t)).length;
   const w = new Map(q.map(t => { const d = df(t); return [t, d ? Math.log(1 + low.length / d) : 0]; }));
-  return { q, w, list: low.map(([n, s, l]) => { let v = 0, hits = 0; for (const [t, x] of w) if (x && l.includes(t)) { v += x; hits++; } return { n, s, l, v, hits }; }).sort((a, b) => b.v - a.v) };
+  return { q, w, list: low.map(([n, s, l]) => { let v = 0, hits = 0; for (const [t, x] of w) if (x && hasTerm(l,t)) { v += x; hits++; } return { n, s, l, v, hits }; }).sort((a, b) => b.v - a.v) };
 }
 export function relatedPages(pages, current, query) {
   const { list, w, q } = rank([...pages].filter(([n, s]) => n !== current && s.length > 40), query);
   return list.filter(p => p.hits >= Math.min(3, q.length)).slice(0, 2).map(p => {
-    let best = -1, pos = 0; for (let i = 0; i < p.s.length; i += 250) { const win = p.l.slice(i, i + 1300); let v = 0; for (const [t, x] of w) if (win.includes(t)) v += x; if (v > best) { best = v; pos = i; } }
+    let best = -1, pos = 0; for (let i = 0; i < p.s.length; i += 250) { const win = p.l.slice(i, i + 1300); let v = 0; for (const [t, x] of w) if (hasTerm(win,t)) v += x; if (v > best) { best = v; pos = i; } }
     return { page: p.n, text: p.s.slice(pos, pos + 1300) };
   });
 }
@@ -213,9 +235,10 @@ export const tokens = s => { const cjk = (s.match(/[\u3000-\u9fff\uf900-\ufaff\u
 export function choosePages(texts, current, query, budget = TOKEN_BUDGET) {
   const all = [...texts].filter(([, s]) => s.trim()).sort((a, b) => a[0] - b[0]);
   if (all.reduce((n, [, s]) => n + tokens(s), 0) <= budget) return { pages: all.map(([n, text]) => ({ n, text })), omitted: 0 };
-  const first = [1, 2, current, current - 1, current + 1], order = [...first, ...rank(all, query).list.map(p => p.n), ...all.map(p => p[0])];
+  const requested = [...query.matchAll(/(?:第\s*(\d{1,5})\s*頁|\b(?:pp?\.|pages?)\s*(\d{1,5})\b)/gi)].map(m => +(m[1] || m[2]));
+  const first = [...new Set([...requested, current, 1, 2, current - 1, current + 1])], order = [...first, ...rank(all, query).list.map(p => p.n), ...all.map(p => p[0])];
   const got = new Map(); let left = budget;
-  for (const n of order) { const s = texts.get(n); if (got.has(n) || !s?.trim()) continue; const c = tokens(s); if (c > left) { if (first.includes(n)) continue; break; } got.set(n, s); left -= c; }
+  for (const n of order) { const s = texts.get(n); if (got.has(n) || !s?.trim()) continue; const c = tokens(s); if (c > left) continue; got.set(n, s); left -= c; }
   return { pages: [...got].sort((a, b) => a[0] - b[0]).map(([n, text]) => ({ n, text })), omitted: all.length - got.size };
 }
 
@@ -229,14 +252,45 @@ function match(hay, quote) {
   for (let i = 0; i + w <= q.length; i++) { const p = hay.indexOf(q.slice(i, i + w)); if (p >= 0) return [p, p + w]; }
   return null;
 }
-/** Checks a citation against the text: {page, state} with state ok, moved (found on another page), missing, or page (no quote to check). */
+// Loose matching locates a passage for highlighting. It must never certify the
+// numbers in that passage. Keep signs, decimal points, exponents and SI case.
+// PDF layout inserts spaces within words and before units, but a gap between
+// adjacent numbers in a table is a cell boundary, not part of one long number.
+export const precise = s => s.normalize('NFKC').replace(/[−﹣]/g, '-')
+  .replace(/\s+/gu, (gap,i,text) => /[\d,]/.test(text[i-1] || '') && /^[+\-]?\d/.test(text.slice(i+gap.length,i+gap.length+2)) ? ' ' : '');
+const quantities = /[+\-]?(?:\d+(?:[.,]\d+)*|\.\d+)(?:[eE][+\-]?\d+)?/g;
+const shape = s => precise(s).replace(quantities, '#');
+export function exactAt(text, q) {
+  if (!q) return false;
+  for (let at = text.indexOf(q); at >= 0; at = text.indexOf(q, at + 1)) {
+    if (/^\d/.test(q) && /[\d.,+\-]/.test(text[at - 1] || '')) continue;
+    if (/\d$/.test(q) && /^(?:\d|[.,]\d)/.test(text.slice(at + q.length))) continue;
+    return true;
+  }
+  return false;
+}
 export function checkQuote(texts, keys, n, quote, total) {
   const k = p => { if (!texts.has(p)) return ''; if (!keys.has(p)) keys.set(p, key(texts.get(p))); return keys.get(p); };
   if (n < 1 || n > total) return { page: null, state: 'missing' };
-  if (key(quote).length < 6 || !k(n)) return { page: n, state: 'page' };
-  if (match(k(n), quote)) return { page: n, state: 'ok' };
-  for (const p of [...texts.keys()].sort((a, b) => Math.abs(a - n) - Math.abs(b - n))) if (match(k(p), quote)) return { page: p, state: 'moved' };
-  return { page: n, state: 'missing' };
+  if ((!/\d/.test(quote) && key(quote).length < 6) || !k(n) || !key(quote)) return { page: n, state: 'page' };
+  const q = precise(quote), digits = /\d/.test(q);
+  const assess = p => {
+    const text = texts.get(p) || '';
+    if (exactAt(precise(text), q)) return { page: p, state: p === n ? 'ok' : 'moved' };
+    if (digits && shape(q).length >= 3 && shape(text).includes(shape(q))) return { page: p, state: 'numeric' };
+    if (match(k(p), quote)) return { page: p, state: digits ? 'numeric' : 'near' };
+  };
+  const local = assess(n);
+  if (local) return local;
+  const order = [...texts.keys()].filter(p => p !== n).sort((a,b) => Math.abs(a-n) - Math.abs(b-n));
+  let approx;
+  for (const p of order) {
+    if (!k(p).includes(key(quote)) && !match(k(p), quote)) continue;
+    const hit = assess(p);
+    if (hit?.state === 'moved') return hit;
+    approx ??= hit;
+  }
+  return approx || { page: n, state: 'missing' };
 }
 const CJK = /[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/, HYPHEN = /[-\u2010\u2011\u00ad]/;
 /** Rectangles for a run of [item, from, to] pieces (fractions of an item's width). */

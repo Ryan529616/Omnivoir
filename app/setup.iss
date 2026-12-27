@@ -20,7 +20,11 @@ AppVerName=KG Reader {#Version}
 AppPublisher=Ryan529616
 AppPublisherURL=https://github.com/Ryan529616/kg-reader
 AppSupportURL=https://github.com/Ryan529616/kg-reader/issues
+#if Pos("-", Version) > 0
+VersionInfoVersion={#Copy(Version, 1, Pos("-", Version) - 1)}
+#else
 VersionInfoVersion={#Version}
+#endif
 DefaultDirName={autopf}\KG Reader
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -31,6 +35,8 @@ DisableWelcomePage=yes
 DisableDirPage=auto
 DisableReadyPage=yes
 CloseApplications=no
+; KG Reader inherits this guard from the Setup that opens it, and could then not follow the folder link that Codex is installed behind.
+RedirectionGuard=no
 UsePreviousTasks=yes
 WizardStyle=modern
 SetupIconFile=icon.ico

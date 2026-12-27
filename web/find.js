@@ -8,7 +8,7 @@ export function setupFind(bar, o) {
   const q = bar.querySelector('#fq'), info = bar.querySelector('#fn'), sw = bar.querySelector('#fw'); let talk = [], inTalk = false, to = -1; let hits = [], at = -1, my = 0, timer = 0, index = new Map(), of = null, fine = new Map();
   const say = m => { info.textContent = m; };
   /** Which of the two is being gone through. Offered only when the words are in the conversation. */
-  const sides = () => { sw.hidden = !talk.length; for (const b of sw.children) b.setAttribute('aria-pressed', (b.dataset.in === 'chat') === inTalk); sw.lastChild.textContent = `對話 ${talk.length} 題`; };
+  const sides = () => { sw.hidden = !talk.length; for (const b of sw.children) b.setAttribute('aria-pressed', (b.dataset.in === 'chat') === inTalk); sw.lastChild.textContent = talk.some(r=>r.box || r.slip || r.highlight) ? `紀錄 ${talk.length} 筆` : `對話 ${talk.length} 題`; };
   const count = done => say(!q.value.trim() ? '' : inTalk ? `${to + 1} / ${talk.length}` : hits.length ? `${at + 1} / ${hits.length}${done ? '' : '…'}` : done ? '找不到' : '…');
   async function run() {
     const id = ++my, d = o.doc(), text = q.value, from = o.page(); hits = []; at = -1; to = -1; inTalk = false; talk = text.trim() ? o.chats(text) : []; sides(); o.paint(text); if (d !== of) { of = d; index = new Map(); fine = new Map(); }

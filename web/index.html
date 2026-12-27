@@ -6,6 +6,9 @@
 <title>KG Reader</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/katex/katex.min.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="lesson.css">
+<link rel="stylesheet" href="discovery.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="atlas.css">
 <script src="theme.js"></script>
 </head><body>
 <svg hidden aria-hidden="true">
@@ -45,6 +48,11 @@
  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.4 18.5a4.2 4.2 0 0 1-.5-8.35 5.6 5.6 0 0 1 10.7 1.3 3.55 3.55 0 0 1-.6 7.05zM12 16v-4.6m-2 2 2-2 2 2"/></symbol>
  <symbol id="i-win" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9.2h17M6.6 7.1h.1M9 7.1h.1"/></symbol>
  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4.5h14V14l-5.5 5.5H5zM13.5 19.5V14H19M8.5 8.5h7M8.5 12h4"/></symbol>
+ <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 7.5h3.4l1.5-2.2h6.2l1.5 2.2H20v11H4z"/><circle cx="12" cy="12.8" r="3.3"/></symbol>
+ <symbol id="i-side1" viewBox="0 0 24 24"><path d="M4 5.5h9.5v13H4z"/><path d="M13.5 8h6.5v7h-6.5z" fill="currentColor"/></symbol>
+ <symbol id="i-on1" viewBox="0 0 24 24"><path d="M5 4.5h14v15H5z"/><path d="M11 11h5.5v5.5H11z" fill="currentColor"/></symbol>
+ <symbol id="i-before1" viewBox="0 0 24 24"><path d="M5.5 10.5h13v10h-13z"/><path d="M5.5 3.5h13V8h-13z" fill="currentColor"/></symbol>
+ <symbol id="i-after1" viewBox="0 0 24 24"><path d="M5.5 3.5h13v10h-13z"/><path d="M5.5 16h13v4.5h-13z" fill="currentColor"/></symbol>
  <symbol id="i-pop" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="7.5" rx="2"/><path d="M8 8.2h.1M12 8.2h.1M16 8.2h.1M7 16h10M9.5 19.5h5"/></symbol>
  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></symbol>
  <symbol id="i-toc" viewBox="0 0 24 24"><path d="M4.5 6.5h.1M4.5 12h.1M4.5 17.5h.1M8.5 6.5h11M8.5 12h11M8.5 17.5h7"/></symbol>
@@ -62,16 +70,19 @@
 <div id="app">
 <header>
  <div class="hl">
-  <button id="bToc" class="sq" aria-label="目錄和畫線" title="目錄和畫線（T）" aria-expanded="false" hidden><svg class="ic"><use href="#i-toc"/></svg></button><button id="bOpen" title="打開另一個檔案" aria-haspopup="menu" hidden><svg class="ic"><use href="#i-open"/></svg>開檔</button><input id="file" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" hidden>
+  <button id="bToc" class="sq" aria-label="目錄和畫線" title="目錄和畫線（T）" aria-expanded="false" hidden><svg class="ic"><use href="#i-toc"/></svg></button><button id="bHome" class="sq" aria-label="首頁" title="首頁：交代 agent 做事、最近的檔案、工作區" aria-pressed="false" hidden><svg class="ic"><use href="#i-home"/></svg></button><button id="bOpen" title="打開另一個檔案" aria-haspopup="menu" hidden><svg class="ic"><use href="#i-open"/></svg>開檔</button><input id="file" type="file" accept=".pdf,.pptx,.ppsx,.ppt,.pps,application/pdf,image/png,image/jpeg,image/webp" hidden>
   <svg id="mark" class="ic"><use href="#i-frame"/></svg><span id="where">KG Reader</span><span id="noText" class="tg w" hidden>此頁沒有文字層</span>
  </div>
  <div id="eds" class="grp" role="tablist" aria-label="版本" hidden></div><button id="bWhy" class="sq" aria-haspopup="dialog" aria-expanded="false" hidden><svg class="ic"><use href="#i-warn"/></svg></button>
  <div id="pager" class="grp" hidden><button id="pv" class="sq" aria-label="上一頁" title="上一頁（←）"><svg class="ic"><use href="#i-prev"/></svg></button><label id="pg"><input id="pn" inputmode="numeric" aria-label="頁碼"> / <span id="pt">1</span></label><button id="nx" class="sq" aria-label="下一頁" title="下一頁（→）"><svg class="ic"><use href="#i-next"/></svg></button></div>
  <div id="zoom" class="grp" hidden><button id="zOut" class="sq" aria-label="縮小" title="縮小（−）"><svg class="ic"><use href="#i-minus"/></svg></button><button id="zVal" title="回到 100%">100%</button><button id="zIn" class="sq" aria-label="放大" title="放大（+）"><svg class="ic"><use href="#i-plus"/></svg></button><button id="zFit" class="sq"><svg class="ic"><use href="#i-width"/></svg></button><button id="bLay" class="sq" aria-label="版面" title="版面：單頁或雙頁、捲動方向、問答欄" aria-haspopup="dialog" aria-expanded="false"></button></div>
  <div class="hr">
+  <button id="bStudio" aria-label="研究室" title="研究室" aria-haspopup="dialog" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zM12 6v15"/></svg><span>研究室</span></button>
+  <button id="bDiscover" title="探索論文與知識圖譜" aria-label="探索論文與知識圖譜" aria-haspopup="dialog" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16.5 7.5-3 6-6 3 3-6z"/></svg><span>探索</span></button>
   <button id="bNote" class="tl2" aria-pressed="false" title="投影片下面的講稿" hidden>講稿</button><button id="bLang" class="tl2" hidden></button>
   <button id="bFind" class="sq" aria-label="在整份檔案裡找字" title="在整份檔案裡找字（Ctrl F）" hidden><svg class="ic"><use href="#i-find"/></svg></button>
   <button id="bMap" class="tl1" aria-pressed="false" title="把整份文件畫成一張心智圖，可以針對節點發問" hidden><svg class="ic"><use href="#i-map"/></svg><span>心智圖</span></button>
+  <button id="bPic" class="tl1" title="把上課拍的照片補進這份講義（P）" hidden><svg class="ic"><use href="#i-photo"/></svg><span>照片</span></button>
   <button id="bPop" class="tl1" aria-pressed="false" title="選字後跳出工具列：按住 S 選字用一次，輕點 S 一直開著" hidden><svg class="ic"><use href="#i-pop"/></svg><span>選字</span></button>
   <button id="bPen" class="tl1" aria-pressed="false" title="螢光筆：按住 H 選字畫一次，輕點 H 一直開著" hidden><svg class="ic"><use href="#i-pen"/></svg><span>螢光筆</span></button>
   <button id="bSel" class="tl1" aria-pressed="false" title="框選：按住 B 拖曳框一次，輕點 B 一直開著，按住 Shift 拖也可以" hidden><svg class="ic"><use href="#i-frame"/></svg><span>框選</span></button>
@@ -84,7 +95,7 @@
 <div id="main">
  <nav id="nav" aria-label="目錄和畫線" hidden><div class="tabs" role="tablist"><button role="tab" id="nToc">目錄</button><button role="tab" id="nMk">畫線<span id="mkn" hidden></span></button><button role="tab" id="nWs" hidden>工作區</button><button id="nx2" class="sq" aria-label="收起" title="收起"><svg class="ic"><use href="#i-close"/></svg></button></div><div id="toc" class="npane"></div><div id="mks" class="npane" hidden></div><div id="shp" class="npane" hidden></div></nav>
  <div id="stage">
-  <div id="vp" tabindex="0"><div id="pages" hidden></div></div>
+  <div id="vp" tabindex="0"><div id="pages" hidden><div id="slips"></div></div></div>
   <section id="map" aria-label="心智圖" hidden></section>
   <div id="find" role="search" hidden></div>
   <div id="pens" role="toolbar" aria-label="螢光筆顏色" hidden></div>
@@ -94,23 +105,24 @@
  </div>
  <aside id="side" aria-label="問答" hidden>
   <div id="grip" role="separator" aria-orientation="vertical" aria-label="拖曳調整寬度" title="拖曳調整寬度，雙擊還原"></div>
-  <div class="tabs" role="tablist"><button role="tab" id="tPaper">整篇</button><button role="tab" id="tAsk">框選</button><button role="tab" id="tLog">提問紀錄<span id="count" hidden></span></button><button id="bMode" class="sq" type="button" aria-pressed="false"><svg class="ic"><use href="#i-mask"/></svg></button><button id="sx" class="sq" aria-label="收起問答欄" title="收起問答欄"><svg class="ic"><use href="#i-close"/></svg></button></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tPaper">整篇</button><button role="tab" id="tAsk">框選</button><button role="tab" id="tLog">提問紀錄<span id="count" hidden></span></button><button role="tab" id="tKnowledge" hidden>知識</button><button id="bMode" class="sq" type="button" aria-pressed="false"><svg class="ic"><use href="#i-mask"/></svg></button><button id="sx" class="sq" aria-label="收起問答欄" title="收起問答欄"><svg class="ic"><use href="#i-close"/></svg></button></div>
   <div id="anon" hidden><svg class="ic"><use href="#i-mask"/></svg><span></span><button type="button" class="ln">離開匿名</button></div>
   <p id="warn" class="fg" role="alert" hidden></p>
   <div id="pPaper" class="pane"><div id="chead" hidden></div><div id="pinfo"></div><div id="plog" aria-live="polite"></div></div>
   <div id="pAsk" class="pane" hidden><div id="cur"></div><div id="log" aria-live="polite"></div></div>
   <div id="pLog" class="pane" hidden></div>
+  <div id="pKnowledge" class="pane" hidden></div>
   <form id="ask"><div id="chips"></div>
    <div class="box"><div id="att" hidden></div>
     <textarea id="q" rows="1" maxlength="2000" aria-label="問題"></textarea>
     <div class="opt"><select id="mdl" class="pick" aria-label="用哪個模型回答"></select><span class="dials"><label class="dial" title="思考強度：越高想得越久、越準，也用掉越多額度"><svg class="ic"><use href="#i-bulb"/></svg><select id="eff" class="pick" aria-label="思考強度"></select></label><label class="dial"><svg class="ic"><use href="#i-hand"/></svg><select id="perm" class="pick" aria-label="動手前要不要先問你"></select></label><button id="go" class="pri sq" type="submit"></button></span></div></div>
-   <p id="nda"></p></form>
+   </form>
  </aside>
  <section id="empty"><div class="st">
   <section id="ready" class="setup" hidden></section>
   <div class="dz"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i>
    <div class="lead"><h1>打開一篇論文或一張圖片</h1>
-    <p>拖進這個框、從電腦裡選檔，或直接貼上截圖。PDF 最大 200 MB，圖片可以是 PNG、JPEG、WebP。</p>
+    <p>拖進這個框、從電腦裡選檔，或直接貼上截圖。PDF 和 PowerPoint 最大 200 MB，圖片可以是 PNG、JPEG、WebP。</p>
     <button id="bOpen2" class="pri"><svg class="ic"><use href="#i-open"/></svg>選檔</button>
     <p id="emsg" class="fg" role="alert" hidden></p></div>
    <div id="spec" aria-hidden="true"></div>
@@ -120,21 +132,28 @@
    <li><svg class="ic"><use href="#i-text"/></svg><div><b>按住 S 選一段文字</b>解釋、翻譯、畫線，或問自己的問題。平常選字不會跳出東西。</div></li>
    <li><svg class="ic"><use href="#i-frame"/></svg><div><b>框一個公式、圖或電路</b>先寫出它讀到什麼，再解釋。</div></li>
   </ul>
-  <p class="fine">用你自己登入的 Claude、ChatGPT 或 Gemini 回答，不需要 API key。提問時，文件的文字和頁面畫面會送給你選的那一家，所以有保密協定（NDA）的文件不要問。PDF 不會被複製，問答紀錄和首頁的縮圖都存在這台電腦。</p>
  </div>
  <div id="home" hidden>
   <div id="hlist">
-   <div id="hopen"><button id="bBack" class="ln" hidden><svg class="ic"><use href="#i-back"/></svg><span></span></button></div>
+   <div id="hopen"><button id="bTalk" class="ln"><svg class="ic"><use href="#i-new"/></svg>新對話</button><button id="bBack" class="ln" hidden><svg class="ic"><use href="#i-back"/></svg><span></span></button></div>
    <div id="htabs" class="tabs" role="tablist" aria-label="清單"></div>
    <section id="recent" role="tabpanel" aria-label="最近" hidden></section>
    <section id="wsp" role="tabpanel" aria-label="工作區" hidden><nav id="shelf" data-ws="" aria-label="工作區"></nav><div id="ws" hidden></div></section>
-   <section id="lessons" role="tabpanel" aria-label="教材" hidden></section>
   </div>
-  <div id="pre"><div id="show" hidden></div><div id="hdrop" aria-hidden="true">放開就會打開這個檔案</div></div>
+  <section id="desk" aria-label="和 agent 對話">
+   <div id="dlog" aria-live="polite"></div>
+   <form id="dask"><h1 id="dhi">想讀什麼？</h1>
+    <div class="box"><textarea id="dq" rows="1" maxlength="8000" aria-label="交代 agent 做事，或問問題"></textarea>
+     <div class="opt"><select id="dmdl" class="pick" aria-label="用哪個模型"></select><span class="dials"><label class="dial" title="思考強度：越高想得越久、越準，也用掉越多額度"><svg class="ic"><use href="#i-bulb"/></svg><select id="deff" class="pick" aria-label="思考強度"></select></label><label class="dial"><svg class="ic"><use href="#i-hand"/></svg><select id="dperm" class="pick" aria-label="動手前要不要先問你"></select></label><button id="dgo" class="pri sq" type="submit"></button></span></div></div>
+    <p id="dnote" hidden>匿名只管文件的問答。這裡的對話一律是一般模式，會存在這台電腦。</p></form>
+   <nav id="dold" aria-label="先前的對話"></nav>
+  </section>
+  <section id="pre" aria-label="檔案預覽" hidden><div id="show" hidden></div></section>
+  <div id="hdrop" aria-hidden="true">放開就會打開這個檔案</div>
  </div></section>
 </div>
 </div>
-<div id="selpop" role="toolbar" aria-label="選取的文字" hidden></div><div id="openm" role="menu" aria-label="打開檔案" hidden></div><div id="whym" role="dialog" aria-label="這一版要處理的地方" hidden></div><div id="laym" role="dialog" aria-label="版面" hidden></div><div id="shelm" role="menu" aria-label="工作區" hidden></div>
+<div id="selpop" role="toolbar" aria-label="選取的文字" hidden></div><div id="openm" role="menu" aria-label="打開檔案" hidden></div><div id="whym" role="dialog" aria-label="這一版要處理的地方" hidden></div><div id="laym" role="dialog" aria-label="版面" hidden></div><div id="shelm" role="menu" aria-label="工作區" hidden></div><div id="slipm" role="menu" aria-label="便利貼要放在哪裡" hidden></div>
 <div id="peek" role="tooltip" hidden></div>
 <dialog id="dlg"></dialog><dialog id="prefs" aria-labelledby="prefsT"></dialog>
 <script type="module" src="app.js"></script>

@@ -30,15 +30,20 @@ const name = s => String(s ?? '').split(/(\$[^$\n]+\$)/).map((x, i) => (i % 2 ? 
   : esc(x).replace(/(^|[^A-Za-z0-9_])([A-Za-zΑ-ω])_(?:\{([^{}]{1,12})\}|([A-Za-z0-9]{1,5}(?:[+\-−](?![A-Za-z0-9]))?))(?![A-Za-z0-9_])/g, (_, a, b, c, d) => `${a}${b}<sub>${c || d}</sub>`))).join('');
 
 /** Long formulas: shrink a little, then let them scroll sideways instead of being cut off. */
-export function fitTex(root) {
+export function fitTex(root, least = 0.72) {
   for (const e of root.querySelectorAll('.tex')) {
     e.style.fontSize = ''; e.classList.remove('long');
-    const k = e.clientWidth / e.scrollWidth;
+    const k = e.clientWidth / e.scrollWidth; late();
     if (!(k < 1)) continue;
-    e.style.fontSize = Math.max(0.72, k * 0.98) * 100 + '%';
+    e.style.fontSize = Math.max(least, k * 0.98) * 100 + '%';
     if (e.scrollWidth > e.clientWidth + 1) e.classList.add('long');
   }
 }
+
+/** Calls back when letters have arrived that a formula was measured without; its width was wrong then. Asked for at each measuring, since WebKit does not reliably send the events of document.fonts. */
+const measured = []; let waiting = false;
+export const onLetters = f => measured.push(f);
+function late() { if (waiting || document.fonts.status !== 'loading') return; waiting = true; document.fonts.ready.then(() => setTimeout(() => { waiting = false; for (const f of measured) f(); }, 30)); }
 
 /** What the agent does, by the codes of server/agent/live.mjs: its name, while it goes on, and when it has to be allowed. Anything else is the name of a tool. */
 const TOOLS = {

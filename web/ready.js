@@ -2,6 +2,7 @@
 // Nothing is installed from here. The page copies the vendor's own command and opens a window to paste it in; signing in happens in the vendor's program and in the browser.
 import { esc, icon } from './render.js';
 import { api } from './api.js';
+import { has } from './prefs.js';
 
 /** Whose account answers, and the program of theirs that is run for it. */
 export const VENDOR = { claude: 'Claude（Claude Code）', codex: 'ChatGPT（Codex）', gemini: 'Gemini（Antigravity）' };
@@ -10,6 +11,7 @@ const HOW = {
   codex: { need: '要有 ChatGPT 的付費方案，Plus 以上。', line: 'powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"', more: 'https://github.com/openai/codex#readme' },
   gemini: { need: '有 Google 帳號就好，免費也行。', line: 'irm https://antigravity.google/cli/install.ps1 | iex', more: 'https://antigravity.google/docs/getting-started?tab=cli' },
 };
+if (has.mac) Object.assign(HOW.claude, { line: 'curl -fsSL https://claude.ai/install.sh | bash' }), Object.assign(HOW.codex, { line: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh' }), Object.assign(HOW.gemini, { line: 'curl -fsSL https://antigravity.google/cli/install.sh | bash' });
 export const GOOGLE = 'Google 可能用這些問答改進產品，也可能由人員查看。在終端機執行 agy，輸入 /config，可以關掉 Enable Telemetry，但不保證這樣就完全不會用到。';
 /** Can none of them answer? As long as one has not been asked, or did not say, this is not known. */
 export const nobody = plans => Object.keys(VENDOR).every(v => plans[v]?.ok === false);

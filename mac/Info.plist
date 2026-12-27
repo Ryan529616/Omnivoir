@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- mac/build.sh puts the version of package.json in. The identifier must stay the same: the recent files and the places in them are kept under it. -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>app.kgreader.mac</string>
+	<key>CFBundleName</key><string>KG Reader</string>
+	<key>CFBundleDisplayName</key><string>KG Reader</string>
+	<key>CFBundleExecutable</key><string>KGReader</string>
+	<key>CFBundleIconFile</key><string>KGReader</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleShortVersionString</key><string>0</string>
+	<key>CFBundleVersion</key><string>0</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hant</string></array>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSHighResolutionCapable</key><true/>
+
+	<!-- "Open with" in the Finder. Alternate: the program for a double click stays the one it was. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>PDF</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>PowerPoint</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>org.openxmlformats.presentationml.presentation</string><string>org.openxmlformats.presentationml.slideshow</string><string>com.microsoft.powerpoint.ppt</string><string>com.microsoft.powerpoint.pps</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>Image</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>public.png</string><string>public.jpeg</string><string>org.webmproject.webp</string></array>
+		</dict>
+	</array>
+
+	<!-- The page comes over plain http from this Mac itself. Since macOS 14 an address of numbers needs its own exception. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key><true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>127.0.0.1</key>
+			<dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+		</dict>
+	</dict>
+
+	<!-- What the Mac shows the first time a PowerPoint file is opened: PowerPoint or Keynote is asked to make a PDF of it. -->
+	<key>NSAppleEventsUsageDescription</key><string>請 PowerPoint 或 Keynote 把投影片轉成 PDF，才能在這裡讀。 / To have PowerPoint or Keynote turn slides into a PDF that can be read here.</string>
+
+	<!-- What the Mac shows the first time the voice button is pressed. Without this line WebKit gives the page no microphone at all. -->
+	<key>NSMicrophoneUsageDescription</key><string>按下「語音」後，用說的和 ChatGPT 討論你正在讀的東西。 / To talk with ChatGPT about what you are reading, after you press Voice.</string>
+
+	<!-- What the Mac shows when the reader opens a file it knows by its place, from the recent list. -->
+	<key>NSDocumentsFolderUsageDescription</key><string>打開你在這個資料夾裡的 PDF，並存下筆記。 / To open your PDFs in this folder and to keep your notes.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>打開你放在桌面上的 PDF。 / To open your PDFs on the desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>打開你下載的 PDF。 / To open the PDFs you downloaded.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>打開這個磁碟上的 PDF。 / To open your PDFs on this disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>打開這個網路磁碟上的 PDF。 / To open your PDFs on this network disk.</string>
+	<key>NSFileProviderDomainUsageDescription</key><string>打開你放在雲端硬碟裡的 PDF。 / To open your PDFs in this cloud folder.</string>
+</dict>
+</plist>

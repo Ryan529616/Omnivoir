@@ -9,8 +9,10 @@ export const held = new Set();
 const all = async () => { try { return await run('readonly', s => s.getAll()); } catch { return []; } };
 /** What was opened, the last one first. A file that was only put into a workspace has no time yet. */
 export const recent = async () => (await all()).filter(o => o.at).sort((a, b) => b.at - a.at);
+/** Everything that is remembered, also what was only put into a workspace. */
+export const known = all;
 export const find = async sha => (await all()).find(o => o.sha === sha);
-/** `path` is known only in the Windows program, which can open the file again without asking. `quiet`: it was opened in 匿名, so no picture may be made of it, also not later, until it is read without. */
+/** `path` is known only in the program (Windows, Mac), which can open the file again without asking. `quiet`: it was opened in 匿名, so no picture may be made of it, also not later, until it is read without. */
 export async function keep(sha, name, pages, handle, path = '', lesson, opened = true, quiet = false) {
   if (!handle && !lesson) return; // a lesson is known by its name: {id, kind}
   try {

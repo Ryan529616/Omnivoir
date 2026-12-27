@@ -9,7 +9,7 @@ import { config } from '../config.mjs';
 import { answersIn, EFFORTS } from '../settings.mjs';
 import { words } from './words.mjs';
 import { validate } from './schemas.mjs';
-import { AgentError, Talk, capture, clear, findExe, looseJson, messages, scratch } from './proc.mjs';
+import { AgentError, Talk, capture, clear, findExe, macBins, looseJson, messages, scratch } from './proc.mjs';
 
 export const SAY = messages('Gemini', {
   login: '請開一個終端機執行 agy login，用 Google 帳號登入後再按重試。',
@@ -23,6 +23,7 @@ export function cliEnv() {
   env.AGY_CLI_DISABLE_AUTO_UPDATE = 'true'; return env;
 }
 export function geminiExe() {
+  if (config.geminiCmd === 'agy' && process.platform === 'darwin') return findExe('agy', macBins) || 'agy';
   if (config.geminiCmd !== 'agy' || process.platform !== 'win32') return config.geminiCmd;
   return findExe('agy.exe', [path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData/Local'), 'agy/bin')]) || config.geminiCmd;
 }

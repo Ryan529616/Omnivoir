@@ -3,6 +3,7 @@
 import { esc, icon, math } from './render.js';
 import { KINDS, FACTS, SOURCES, PARTS, context, without, fill, label, many, uses, sourcesOf, figText, show } from './lesson-core.js';
 import { plot } from './plot.js';
+import { listeningPages } from './listening.js';
 import { dayOf } from './lang.js';
 
 const WIDTH = { textbook: 880, base: 880, paper: 794, slides: 960 }, MAIN = 560, TALL = 1123, CARD = 540;
@@ -202,10 +203,13 @@ export async function lessonDoc(data, set, io) {
   }
 
   /* ---- all of it ---- */
+  let releaseListening;
   function build() {
+    releaseListening?.();
     for (const s of sheets) s.el.remove(); sheets = []; lay.innerHTML = ''; const ed = set.kind === 'base' ? null : data.eds[set.kind]; cx = context(data.base, ed); const all = many(ed?.blocks); blocks = without(all, set.off); gone = new Set(all.filter(b => !blocks.includes(b)).map(b => b.id));
     if (set.kind === 'base') { many(data.base.facts).filter(f => f.t === 'eq').forEach((f, i) => cx.no.set('eq:' + f.id, i + 1)); Object.keys(data.base.figs || {}).forEach((k, i) => cx.no.set('fig:' + k, i + 1)); }
     ({ textbook, paper, slides, base: sheetOfFacts })[set.kind]();
+    releaseListening = set.kind === 'textbook' && ed?.listening ? listeningPages(sheets, ed, set.lang) : null;
     // what the sheet says differently since this edition was written
     const late = new Set((data.behind?.[set.kind]?.changed || []).map(k => k.slice(2))); if (late.size) for (const b of blocks) if ([...uses(b), b.fig].some(k => late.has(k))) for (const s of sheets) for (const e of s.el.querySelectorAll(`[data-b="${CSS.escape(b.id)}"]`)) e.dataset.late = '';
     for (const s of sheets) { for (const e of s.el.querySelectorAll('.tb .eq, .tb .r-feq')) shrink(e); size(s); }
@@ -256,6 +260,22 @@ export async function lessonDoc(data, set, io) {
     /** The size all pages are fitted by; the notes under a slide do not make it smaller. */
     same: set.kind === 'slides' ? [WIDTH.slides, 540] : null,
     get sizes() { return sheets.map(s => [s.w, s.h]); },
+    // Sound glyphs are controls, so they are not in the normal searchable text.
+    // Provide the tutor with this page's examples, without audio or quiz answers.
+    listeningGuide(n) {
+      const ed = data.eds[set.kind], tracks = ed?.listening?.tracks, leaf = sheets[n-1]?.el;
+      if (!Array.isArray(tracks) || !leaf) return '';
+      const examples = new Set();
+      for (const row of leaf.querySelectorAll('.row[data-b]')) {
+        const b = blocks.find(x=>x.id===row.dataset.b);
+        if (b?.demo) examples.add([b.demo.left,b.demo.right,b.demo.glyph].filter(Boolean).join(' '));
+        for (const key of many(b?.sounds)) {
+          const track = tracks[key?.id ?? key];
+          if (track?.text) examples.add(String(track.text).slice(0,100));
+        }
+      }
+      return Array.from(examples).join(' / ');
+    },
     find, block: id => blocks.find(b => b.id === id) || null, context: () => cx, nameOf, STATUS,
     /** Finds the words of a highlight again and gives it its page and rectangles; without them it is `lost`, or `away` in the language that is not shown. */
     spot(m) {
@@ -292,7 +312,7 @@ export async function lessonDoc(data, set, io) {
     drawing: (k, W, H) => drawn(k, data.base.figs?.[k], W, { H, live: false }), eq: id => cx.facts.get(id)?.tex || '',
     caption: k => { const b = blocks.find(x => x.t === 'fig' && x.fig === k); return b ? rich(b[main()], main()) : ''; }, label: k => { const [a, b] = k.split(':'); return label(a, cx.no.get(k) || '', main()) + (b ? '' : ''); }, goal: k => cx.at.get(k),
     async retheme() { for (const [k] of art) { await paintArt(k); for (const s of sheets) for (const i of s.el.querySelectorAll(`[data-art="${CSS.escape(k)}"]`)) i.src = art.get(k).url; } const h = '#' + encodeURIComponent(JSON.stringify(colours())); for (const s of sheets) for (const i of s.el.querySelectorAll('iframe')) i.src = i.src.replace(/#.*$/, h); },
-    close() { if (closed) return; closed = true; removeEventListener('message', heard); for (const a of art.values()) URL.revokeObjectURL(a.url); lay.remove(); },
+    close() { if (closed) return; closed = true; releaseListening?.(); removeEventListener('message', heard); for (const a of art.values()) URL.revokeObjectURL(a.url); lay.remove(); },
     /** All pages one below the other at their real size, for pictures of them. */
     async print(host) { for (const [i, s] of sheets.entries()) { const p = el('pg'); p.dataset.n = i + 1; p.style.cssText = `position:relative;width:${s.w}px;height:${s.h}px;margin:0 auto 24px`; p.append(s.el); host.append(p); wake(s.el); } },
   };

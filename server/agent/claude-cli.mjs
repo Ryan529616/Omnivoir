@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { config } from '../config.mjs';
-import { AgentError, runProcess, capture, findExe, classify, messages, parseJson, jsonPart } from './proc.mjs';
+import { AgentError, runProcess, capture, findExe, macBins, classify, messages, parseJson, jsonPart } from './proc.mjs';
 
 export const SAY = messages('Claude', {
   login: '請開一個終端機執行 claude，用 /login 登入後再按重試。',
@@ -23,6 +23,7 @@ export function cliEnv() {
 
 /** `claude` from PATH, or from the places its installers use when PATH has no entry (a failed winget update removes the link but keeps the program). */
 export function claudeExe() {
+  if (config.claudeCmd === 'claude' && process.platform === 'darwin') return findExe('claude', macBins) || 'claude';
   if (config.claudeCmd !== 'claude' || process.platform !== 'win32') return config.claudeCmd;
   const home = os.homedir(), pkgs = path.join(home, 'AppData/Local/Microsoft/WinGet/Packages');
   let winget = []; try { winget = fs.readdirSync(pkgs).filter(d => d.startsWith('Anthropic.ClaudeCode')).map(d => path.join(pkgs, d)); } catch { }

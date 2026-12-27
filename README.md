@@ -10,6 +10,26 @@ It uses the Claude, ChatGPT or Gemini account you already have. You don't need a
 
 (The document was made for this demo. The answers are Claude's, recorded once and played back faster.)
 
+## Research studio · 1.0
+
+Use **Discover** to save a paper, then **Studio** to compare it with another source, record an open question, or follow a topic. Start offline with **Packs → Learning · vectors to attention → Preview → Add to map**. Plan a path to `Transformer` in **Learn**.
+
+- **Briefing** ranks public results against your questions, feedback and map. Manual checks are the default. Daily and weekly checks send the keywords you choose while the local server is running. Results can be incomplete. Revisions depend on versioned arXiv identifiers.
+- **Compare** searches PDF text and notes locally. Asking, comparing, checking a claim or generating a study guide sends the selected evidence, filenames, page numbers and question to your model and uses its quota. Check the source and measurement conditions yourself. **Tables & gaps** tracks missing or unchecked evidence within your collection. **Hypotheses** lets you keep supporting and contrary passages side by side.
+- Exchange references with Zotero via CSL JSON or common BibTeX fields. Preview, fork and merge packs from local JSON or an explicit public raw GitHub URL. Import wiki links from selected Obsidian notes and export Markdown. Review private terms and licenses before sharing. See [Reader Companion](COMPANION.md) for read-only Python and MCP access.
+- Studio uses local `studio.json`, `radar.json` and `research.json` files. Back them up separately from map sync. Close the app before copying the data directory. Create an empty `data` directory beside the portable executable before first launch to isolate a trial. Keep that directory when upgrading.
+
+## Discover, connect and revisit
+
+Start with **Discover**. No account is needed to read the six offline guides, add concepts, search the graph or compare reading paths. In *FlashAttention*, try **Within a GPU** and **Across GPUs**. Add the connection to your map, explore *Ring Attention*, then follow its question to *Striped Attention*.
+
+- **Knowledge** in the reader sidebar follows the current PDF page. Open a related entry to revisit its evidence. For a moved document, reopen the same PDF. **S** selects text and **B** frames a figure.
+- **Discover → Build with AI** handles text, a region, a page, a PDF or up to ten PDFs. Preparation runs locally and shows the estimated request count. Starting extraction sends the selected text, page numbers, region images and scans of pages without text to the selected model. No reading history or map is attached. Each batch uses your own plan. Keep confidential material out. Check the drafts and edit or deselect them before adding anything. A text match alone does not verify a claim.
+- **Discover → Graph** shows a saved source or the current preview, concepts and directed links. Drag nodes and pan or zoom. Search by alias, filter by year or project, select a depth or find a path. Up to 90 nodes are shown at a time. Change focus to explore the rest. Dashed links in Discovery are recommendations.
+- **Search all three** sends the visible keywords to Crossref, OpenAlex and arXiv. You can choose a single service instead. Citing works sends an OpenAlex ID. Results are merged and ranked locally from terms, graph neighbours and open questions. Requests can be rate limited. Opening an arXiv PDF requests it from arXiv.
+- **Share map** exports the selected concepts, categories, relations, identifiers and reading links. Review terms for sensitive content. **Import** previews the selection. Questions, summaries, source excerpts, filenames, projects and PDFs stay out of shared files.
+- **Settings → Backup → Include reading map** is off by default. Your private backup contains questions, notes, filenames and excerpts in plain text. Use a trusted folder. Enable both map backup and sync on both computers to merge changes. Resolve concurrent versions in Discover. Turning it off leaves previous copies in place. The local `discovery.json` upgrades when edited. Older builds cannot read the new format. Back up before switching builds.
+
 ## Download
 
 1. Go to [Releases](https://github.com/Ryan529616/kg-reader/releases/latest) and download the file that ends in `setup.exe`. If your browser says it isn't commonly downloaded, choose **Keep**.
@@ -39,18 +59,22 @@ The reader starts the official program on your computer and hands your question 
 - Box a formula, figure, circuit or table and ask about it. It first writes down what it read and then explains it, so you can check that it read it correctly.
 - Select text to ask about it, translate it or highlight it.
 - Ask for the main points, the method, the numbers or the limitations of the whole paper.
+- Ask a question in the box on the start page, or have it find a file. You can read something else while it works. Select a file in the list to preview it, and select it again to open it.
+- With ChatGPT, press **Voice** to talk instead of typing. You need a microphone, and Codex and your account have to support live voice.
 - Turn the paper into a mind map, and ask about one point or several together.
 - Save your highlights and notes back into the PDF.
 - Save answers as Markdown notes. If you choose a notes folder, such as an Obsidian vault, your notes are used as reference when you ask.
+- Open PowerPoint files too, if the computer has PowerPoint or LibreOffice, and put photos of handwritten notes next to a page.
+- Share questions and highlights between two computers through a cloud folder.
 - Group papers into workspaces, read two pages side by side, scroll sideways, switch to a dark page, and back up to a cloud folder.
 
 ![The mind map of a paper, with one branch selected](docs/mindmap.png)
 
-![The start page, with recent files on the left and a preview on the right](docs/start.png)
+![The start page, with recent files on the left and a box for questions on the right](docs/start.png)
 
 ## Before you use it
 
-What you ask goes to the company you chose. For a box, that is the boxed image and the text of the related pages. For a question about the whole paper, a question about selected text, a translation or a mind map, it is the text of the whole document, or only the relevant pages if the document is very long. Except for mind maps, a picture of the current page goes along. The file name is sent too. Scanned files have no text, so pictures of the pages are sent. Earlier questions in the same conversation are sent again, and if you chose a notes folder, so are the few notes that match. So **don't ask about documents under a non-disclosure agreement**. I don't run a server, and nothing comes to me.
+What you ask goes to the company you chose. For a box, that is the boxed image and the text of the related pages. For a question about the whole paper, a question about selected text, a translation or a mind map, it is the text of the whole document, or only the relevant pages if the document is very long. Except for mind maps, a picture of the current page goes along. The file name is sent too. What you write on the start page goes out with the names and locations of the files you opened last, so that you can refer to them. Scanned files have no text, so pictures of the pages are sent. While a voice call is on, what your microphone picks up goes to OpenAI through Codex. Earlier questions in the same conversation are sent again, and if you chose a notes folder, so are the few notes that match. So **don't ask about documents under a non-disclosure agreement**. I don't run a server, and nothing comes to me.
 
 How each company uses this content depends on your account settings. Be careful with Gemini: Google may use your questions and answers to improve its products, and people may review them. You can run `agy` in a terminal, type `/config` and turn off Enable Telemetry, but I can't promise that this stops every use.
 
@@ -64,7 +88,7 @@ These companies may change their rules. If one of them stops working here, switc
 
 ## Where your data is
 
-Questions, highlights and settings are in `%LOCALAPPDATA%\KG Reader`, away from the program. Conversations in Normal mode are also kept in the history of Claude Code, Codex or Antigravity.
+Questions, highlights and settings are in `%LOCALAPPDATA%\KG Reader`, away from the program. On a Mac they are in `~/Library/Application Support/KG Reader`. Conversations in Normal mode are also kept in the history of Claude Code, Codex or Antigravity.
 
 After you close the window, the program waits as an icon at the right end of the taskbar.
 
@@ -75,7 +99,16 @@ After you close the window, the program waits as an icon at the right end of the
 
 ## Run it from source
 
-Install Node.js 22.13 or later and run `start.cmd`. It opens in your browser.
+Install Node.js 22.13 or later and run `start.cmd`. It opens in your browser. On Linux and macOS use `npm ci --ignore-scripts` and `sh start.sh`.
+
+On a Mac there is also a program of its own, with its own windows and menus. There is no download for it, you build it yourself. Install Node.js and Apple's command line tools (`xcode-select --install`), then run:
+
+```
+npm ci --ignore-scripts
+sh mac/build.sh
+```
+
+Move `mac/out/KG Reader.app` to Applications. The first time you press **Voice**, macOS asks whether it may use the microphone.
 
 To build the downloads yourself, you also need the .NET 10 SDK or later, and [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the setup file:
 

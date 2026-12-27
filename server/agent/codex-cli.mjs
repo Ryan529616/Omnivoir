@@ -7,7 +7,7 @@ import path from 'path';
 import { config } from '../config.mjs';
 import { answersIn } from '../settings.mjs';
 import { words } from './words.mjs';
-import { AgentError, runProcess, capture, findExe, classify, messages, parseJson, jsonPart } from './proc.mjs';
+import { AgentError, runProcess, capture, findExe, macBins, classify, messages, parseJson, jsonPart } from './proc.mjs';
 
 export const SAY = messages('ChatGPT', {
   login: '請開一個終端機執行 codex login，用 ChatGPT 帳號登入後再按重試。',
@@ -22,12 +22,15 @@ const SET = {
   include_permissions_instructions: 'false', include_environment_context: 'false', include_collaboration_mode_instructions: 'false',
   include_apps_instructions: 'false', 'skills.include_instructions': 'false', project_doc_max_bytes: '0',
 };
+/** The same switches as arguments, for the live voice (`codex app-server`). */
+export const offArgs = [...OFF.flatMap(f => ['--disable', f]), ...Object.entries(SET).flatMap(([k, v]) => ['-c', `${k}=${v}`])];
 export function cliEnv() {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) if (!/^(OPENAI_|CODEX_(?!HOME$)|ANTHROPIC_|CLAUDE)/i.test(k)) env[k] = v;
   return env;
 }
 export function codexExe() {
+  if (config.codexCmd === 'codex' && process.platform === 'darwin') return findExe('codex', [...macBins, ...['/', os.homedir()].map(d => path.join(d, 'Applications/ChatGPT.app/Contents/Resources/codex-cli/bin'))]) || 'codex'; // the ChatGPT app brings one along
   if (config.codexCmd !== 'codex' || process.platform !== 'win32') return config.codexCmd;
   const own = '@openai/' + (process.arch === 'arm64' ? 'codex-win32-arm64/vendor/aarch64-pc-windows-msvc/bin' : 'codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin');
   return findExe('codex.exe', [path.join(os.homedir(), 'AppData/Local/Programs/OpenAI/Codex/bin')], ['@openai/codex/node_modules/' + own, own]) || config.codexCmd;

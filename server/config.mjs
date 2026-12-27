@@ -43,6 +43,7 @@ export const config = {
   callTimeoutMs: num(env.KGR_CALL_TIMEOUT_MS, 180000),
   chatTimeoutMs: num(env.KGR_CALL_TIMEOUT_MS, 300000), // a whole paper takes longer
   openTimeoutMs: num(env.KGR_OPEN_TIMEOUT_MS, 1800000), // 一般 mode may work for a while; waiting for the user does not count
+  deskTimeoutMs: num(env.KGR_DESK_TIMEOUT_MS, 3 * 3600000), // the start page: writing a whole lesson takes long
   keepSessions: env.KGR_NO_SESSIONS !== '1', // test only: leave no conversations behind in Claude Code and Codex
   openIdleMs: num(env.KGR_OPEN_IDLE_MS, 600000),         // how long an agent stays ready for a follow-up
   maxConcurrentCalls: num(env.KGR_MAX_CALLS, 3),
@@ -55,6 +56,7 @@ export const config = {
   maxPageTextChars: 6000,
   maxOtherTextChars: 3000,
   maxQuestionChars: 2000,
+  maxDeskChars: 8000,               // one message on the start page: what is to be made may need some words
   maxPaperChars: 900000,            // whole-paper text in one question; the browser picks pages before that
   maxPaperImages: 21,               // page pictures in one question
 };

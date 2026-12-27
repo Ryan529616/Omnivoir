@@ -95,6 +95,7 @@ export function setupMap(el, o) {
   view.addEventListener('pointermove', e => { if (!pan || !(e.buttons & 1)) return; if (!pan.moved && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 4) return; if (!pan.moved) { pan.moved = true; view.setPointerCapture(pan.id); view.classList.add('drag'); } view.scrollLeft = pan.l - e.clientX + pan.x; view.scrollTop = pan.t - e.clientY + pan.y; });
   for (const k of ['pointerup', 'pointercancel']) view.addEventListener(k, () => { view.classList.remove('drag'); const p = pan; setTimeout(() => { if (pan === p) pan = null; }); });
   view.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey) || !map()) return; e.preventDefault(); free = true; const r = view.getBoundingClientRect(); zoom(scale * Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  let pinched = 1; view.addEventListener('gesturestart', e => { e.preventDefault(); pinched = scale; }); view.addEventListener('gesturechange', e => { e.preventDefault(); if (!map()) return; free = true; const r = view.getBoundingClientRect(); zoom(pinched * e.scale, e.clientX - r.left, e.clientY - r.top); });
   new ResizeObserver(() => { if (on && map()) { const two = !!sheet.querySelector('.lt'), can = view.clientWidth >= ROOM; if (two !== can) { fresh = true; draw(); } else if (!free) fit(); else zoom(scale); } }).observe(view);
 
   /** The next point in a direction, as it stands on the screen. */
@@ -114,7 +115,7 @@ export function setupMap(el, o) {
     key(e) {
       if (e.key === 'Escape') { if (sel.size) act.none(); else show(false); return true; } if (!map() || e.altKey) return !e.ctrlKey && !e.metaKey && !e.altKey && /^(Arrow|Page|Home|End)/.test(e.key);
       if (e.key.startsWith('Arrow')) { const to = beside(e.key); if (to) focus(to); return true; } if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest?.('button')) { pick(at, e.ctrlKey || e.metaKey || e.shiftKey || e.key === ' '); return true; }
-      if (e.ctrlKey || e.metaKey) return false; if (e.key === '+' || e.key === '=') { step(1); return true; } if (e.key === '-') { step(-1); return true; } if (e.key === '0') { act.fit(); return true; } return /^(Page|Home|End|[bhsBHS]$|Digit)/.test(e.key);
+      if (e.ctrlKey || e.metaKey) return false; const k = /^(Equal|Minus|Digit0|Numpad(Add|Subtract|0))$/.test(e.code) && !/^[ -~]$/.test(e.key) ? { E: '=', M: '-', D: '0' }[e.code[0]] || { A: '+', S: '-', 0: '0' }[e.code[6]] : e.key; /* with a Chinese keyboard on, these keys give other signs */ if (k === '+' || k === '=') { step(1); return true; } if (k === '-') { step(-1); return true; } if (k === '0') { act.fit(); return true; } return /^(Page|Home|End|[bhsBHS]$|Digit)/.test(e.key);
     },
   };
 }

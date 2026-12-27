@@ -26,9 +26,15 @@ static class Program
 
     static string FindHome()
     {
+#if PACKAGED_READER
+        // A partial update may temporarily remove server.mjs. Always keep the
+        // same home and instance key, even under another copy of the reader.
+        return Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+#else
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
             if (File.Exists(Path.Combine(d.FullName, "server", "server.mjs"))) return d.FullName;
         return AppContext.BaseDirectory;
+#endif
     }
 
     internal static void Log(string line)

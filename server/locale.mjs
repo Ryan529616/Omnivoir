@@ -17,7 +17,8 @@ const SLOT = /\{(\d+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g;
 
 /* ---------- finding the texts ---------- */
 const ESC = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', 0: '\0' };
-const cook = raw => raw.replace(/\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2})|(\r\n|[^]))/gi, (_, a, b, c, d) => (d !== undefined ? (d === '\n' || d === '\r\n' ? '' : ESC[d] ?? d) : String.fromCodePoint(parseInt(a || b || c, 16))));
+// Template literals have LF line breaks even when checked out as CRLF on Windows.
+const cook = raw => raw.replace(/\r\n/g,'\n').replace(/\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2})|(\r\n|[^]))/gi, (_, a, b, c, d) => (d !== undefined ? (d === '\n' || d === '\r\n' ? '' : ESC[d] ?? d) : String.fromCodePoint(parseInt(a || b || c, 16))));
 /** Splits markup into the runs a reader sees: text between tags, and values of attributes. `items` are {at, ch} or {node}. */
 function runs(items) {
   const out = []; let state = 'text', quote = '', run = [];
@@ -89,21 +90,24 @@ const plainAttr = (u, s) => (u.attr ? s.replace(/"/g, '&quot;') : s);
 /* ---------- the language that is shown ---------- */
 /** The languages there are words for. */
 export const LANGUAGES = Object.fromEntries(Object.entries({ zh: '繁體中文', en: 'English' }).filter(([k]) => k === 'zh' || fs.existsSync(path.join(DIR, k + '.json'))));
-const dicts = new Map(), sent = new Map();
-function dictOf(lang) { if (!dicts.has(lang)) { let d = null; try { d = JSON.parse(fs.readFileSync(path.join(DIR, lang + '.json'), 'utf8')); } catch { } dicts.set(lang, d); } return dicts.get(lang); }
+/** On a Mac some things have other names, in every language: those are in locales/mac.json. */
+export const MAC = (process.env.KGR_PLATFORM || process.platform) === 'darwin';
+const dicts = new Map(), sent = new Map(), read = f => { try { return JSON.parse(fs.readFileSync(path.join(DIR, f + '.json'), 'utf8')); } catch { return null; } };
+function dictOf(lang) { if (!dicts.has(lang)) { const d = lang === 'zh' ? null : read(lang), m = MAC && read('mac')?.[lang]; dicts.set(lang, m ? { ...d, ...m } : d); } return dicts.get(lang); }
+const keys = s => (MAC ? s.replace(/\bCtrl\b/g, '⌘').replace(/\bAlt(?= ←)/g, '⌥') : s);
 let shown = 'zh';
 export const language = () => shown;
 /** From the setting, or, when that says 'auto', from what the browser asks for. */
 export function choose(want, accepts = '') { shown = want in LANGUAGES ? want : /^\s*zh\b/i.test(accepts) || !accepts || !LANGUAGES.en ? 'zh' : 'en'; return shown; }
 /** A file of the page in the language that is shown. */
 export function inLanguage(file, code) {
-  const dict = shown === 'zh' ? null : dictOf(shown); if (!dict) return code; const id = shown + file, had = sent.get(id); if (had?.code === code) return had.out;
-  const out = swap(file, code, dict); sent.set(id, { code, out }); return out;
+  const dict = dictOf(shown); if (!dict) return code; const id = shown + file, had = sent.get(id); if (had?.code === code) return had.out;
+  const out = keys(swap(file, code, dict)); sent.set(id, { code, out }); return out;
 }
 const patterns = new Map();
 /** A message of the server in the language that is shown. The parts that were filled in are found by the words around them. */
 export function say(text, lang = shown) {
-  if (lang === 'zh' || typeof text !== 'string' || !HAN.test(text)) return text; const dict = dictOf(lang); if (!dict) return text; if (typeof dict[text] === 'string') return dict[text].replace(/\{\{|\}\}/g, m => m[0]);
+  if (typeof text !== 'string' || !HAN.test(text)) return text; const dict = dictOf(lang); if (!dict) return text; if (typeof dict[text] === 'string') return dict[text].replace(/\{\{|\}\}/g, m => m[0]);
   if (!patterns.has(lang)) patterns.set(lang, Object.entries(dict).filter(([k, v]) => /\{\d+\}/.test(k) && typeof v === 'string' && !/@[\w/]+\.\w+$/.test(k)).map(([k, v]) => ({ re: new RegExp('^' + k.split(/\{\d+\}/).map(s => s.replace(/\{\{|\}\}/g, m => m[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([^]*?)') + '$'), v, n: k.replace(/\{\d+\}/g, '').length })).sort((a, b) => b.n - a.n));
   for (const p of patterns.get(lang)) { const m = p.re.exec(text); if (m) return p.v.replace(SLOT, (_, i, one, many) => { const x = say(m[+i + 1], lang); return one === undefined ? x : +x === 1 ? one : many; }).replace(/\{\{|\}\}/g, m => m[0]); }
   return text;
