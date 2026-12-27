@@ -38,7 +38,19 @@
 
 不想安裝的話，改下載 `windows-x64.zip`，按右鍵選「解壓縮全部」，再打開資料夾裡的 `KGReader.exe`。要先解壓縮，直接在 zip 裡打開不會動。
 
-介面有繁體中文和英文，跟著 Windows 的語言，也可以在設定裡換。回答要用哪種語言也在那裡選。
+### Mac
+
+需要 Apple 晶片（M1 以後）和 macOS 14 以上，不必另外安裝 Node.js。
+
+1. 到 [Releases](https://github.com/Ryan529616/kg-reader/releases/latest) 下載檔名結尾是 `mac-arm64.dmg` 的檔案，打開它，把 KG Reader 拖到 Applications（應用程式）。
+2. 從「應用程式」打開它。第一次 macOS 會說無法驗證，因為我也沒有買 Apple 的簽章。按「完成」，不要按「丟到垃圾桶」。
+3. 打開「系統設定 > 隱私權與安全性」，捲到「安全性」，按 KG Reader 旁邊的「強制打開」。每個版本只有第一次要這樣做。
+
+第一次按「語音」時，macOS 會問能不能用麥克風。
+
+### 語言
+
+介面有繁體中文和英文，跟著系統的語言，也可以在設定裡換。回答要用哪種語言也在那裡選。
 
 ## 連上 AI
 
@@ -95,14 +107,14 @@
 
 裝好 Node.js 22.13 以上的版本，執行 `start.cmd`，會在瀏覽器打開。Linux 和 macOS 瀏覽器版依序執行 `npm ci --ignore-scripts`、`sh start.sh`。
 
-Mac 另外有自己的程式，有獨立的視窗和選單。沒有下載檔，要自己建置。先裝好 Node.js 和 Apple 的命令列工具（`xcode-select --install`），再執行：
+Mac 的程式也可以自己建置，例如 Intel 處理器的 Mac。先裝好 Node.js 和 Apple 的命令列工具（`xcode-select --install`），再執行：
 
 ```
 npm ci --ignore-scripts
 sh mac/build.sh
 ```
 
-把 `mac/out/KG Reader.app` 移到「應用程式」。第一次按「語音」時，macOS 會問能不能用麥克風。
+把 `mac/out/KG Reader.app` 移到「應用程式」。Intel 的 Mac 我沒試過。磁碟映像檔由 `mac/dmg.sh` 製作。
 
 要自己做下載檔，另外需要 .NET 10 以上的 SDK，做安裝檔還要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)：
 

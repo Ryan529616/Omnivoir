@@ -1,0 +1,16 @@
+安裝
+
+1. 把 KG Reader 拖到旁邊的 Applications（應用程式）。
+2. 從「應用程式」打開它。第一次 macOS 會說無法驗證，因為我沒有買 Apple 的簽章。按「完成」，不要按「丟到垃圾桶」。
+3. 打開「系統設定 > 隱私權與安全性」，捲到最下面的「安全性」，按 KG Reader 旁邊的「強制打開」。每個版本只有第一次要這樣做。
+
+需要 Apple 晶片（M1 以後）的 Mac，macOS 14 以上。不必另外安裝 Node.js。
+
+
+Install
+
+1. Drag KG Reader onto Applications next to it.
+2. Open it from Applications. The first time, macOS says it could not verify it, because I haven't paid for a certificate from Apple. Choose Done, not Move to Trash.
+3. Open System Settings > Privacy & Security, scroll down to Security, and choose Open Anyway next to KG Reader. You only do this once for each version.
+
+You need a Mac with Apple silicon (M1 or later) and macOS 14 or later. You don't need to install Node.js.

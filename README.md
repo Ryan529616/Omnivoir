@@ -40,7 +40,19 @@ You need 64-bit Windows 11. You don't need to install Node.js or .NET. Windows 1
 
 If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `KGReader.exe` in the extracted folder. It doesn't work from inside the zip.
 
-The interface is in English or Traditional Chinese and follows Windows. You can change it in the settings, and you can choose another language for the answers there too.
+### On a Mac
+
+You need Apple silicon (M1 or later) and macOS 14 or later. You don't need to install Node.js.
+
+1. Download the file that ends in `mac-arm64.dmg` from [Releases](https://github.com/Ryan529616/kg-reader/releases/latest), open it, and drag KG Reader onto Applications.
+2. Open it from Applications. The first time, macOS says it could not verify it, because I haven't paid for a certificate from Apple either. Choose **Done**, not **Move to Trash**.
+3. Open **System Settings > Privacy & Security**, scroll down to **Security**, and choose **Open Anyway** next to KG Reader. You only do this once for each version.
+
+The first time you press **Voice**, macOS asks whether KG Reader may use the microphone.
+
+### Language
+
+The interface is in English or Traditional Chinese and follows your system. You can change it in the settings, and you can choose another language for the answers there too.
 
 ## Connect your AI
 
@@ -96,19 +108,20 @@ After you close the window, the program waits as an icon at the right end of the
 - **Remove**: go to **Settings > Apps > Installed apps** in Windows. It asks whether to delete your records as well, and keeps them unless you say yes. Your PDF files are never deleted.
 - **If you use the zip**: right-click the icon and choose **Quit** first. To update, extract the new zip and delete the old folder. To remove it, turn off **Start in the background when you sign in to Windows** and the **Open with** entry in the settings, then delete the program folder. To delete your records as well, also delete `%LOCALAPPDATA%\KG Reader`.
 - **From the zip to the setup**: quit KG Reader, run the setup, and delete the old folder. Your records are found again.
+- **On a Mac**: after you close the window, the program stays in the Dock. Quit it with ⌘Q first. To update, drag the new version onto Applications and choose **Replace**. To remove it, move KG Reader from Applications to the Trash. To delete your records as well, also delete `~/Library/Application Support/KG Reader`.
 
 ## Run it from source
 
 Install Node.js 22.13 or later and run `start.cmd`. It opens in your browser. On Linux and macOS use `npm ci --ignore-scripts` and `sh start.sh`.
 
-On a Mac there is also a program of its own, with its own windows and menus. There is no download for it, you build it yourself. Install Node.js and Apple's command line tools (`xcode-select --install`), then run:
+To build the Mac program yourself, for example for a Mac with an Intel processor, install Node.js and Apple's command line tools (`xcode-select --install`), then run:
 
 ```
 npm ci --ignore-scripts
 sh mac/build.sh
 ```
 
-Move `mac/out/KG Reader.app` to Applications. The first time you press **Voice**, macOS asks whether it may use the microphone.
+Move `mac/out/KG Reader.app` to Applications. I haven't tried it on an Intel Mac. `mac/dmg.sh` makes the disk image.
 
 To build the downloads yourself, you also need the .NET 10 SDK or later, and [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the setup file:
 
