@@ -1,14 +1,14 @@
 # <img src="docs/mark.svg" width="36" alt=""> Omnivoir
 
-[English](README.md) · **繁體中文** · [互動試讀](https://ryan529616.github.io/kg-reader/#zh) · [使用手冊](GUIDE.zh-TW.md) · [v1.2.0](https://github.com/Ryan529616/kg-reader/releases/tag/v1.2.0)
+[English](README.md) · **繁體中文** · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [使用手冊](GUIDE.zh-TW.md) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
 
 **讀到這裡，我有個問題。** 打開論文、投影片、圖片或設計成品，框出你想討論的地方。可以直接問 Agent，也可以沿著圖表的引用，回到作者解釋它的那一頁。
 
-[Windows x64 安裝版](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-setup.exe) · [免安裝 ZIP](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-windows-x64.zip) · [Mac · Apple 晶片](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.zh-TW.md#從原始碼執行) · [校驗碼](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/SHA256SUMS.txt)
+[Windows x64 安裝版](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe) · [免安裝 ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-windows-x64.zip) · [Mac · Apple 晶片](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.zh-TW.md#從原始碼執行) · [校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt)
 
 ![從一份文件或一個問題開始](docs/start-zh.png)
 
-KG Reader 從這一版起改名為 **Omnivoir**。第一次開啟就能在首頁右側提問。Windows 版套用更新時可以還原多個視窗、分頁、閱讀位置和草稿。
+**Omnivoir 1.2.1** 已支援 GitHub 儲存庫改名。若 1.2.0 無法檢查更新，請手動下載這一版一次。第一次開啟就能在首頁右側提問。Windows 版套用更新時可以還原多個視窗、分頁、閱讀位置和草稿。
 
 ## 用一張圖試讀
 

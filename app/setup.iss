@@ -18,8 +18,8 @@ AppName=Omnivoir
 AppVersion={#Version}
 AppVerName=Omnivoir {#Version}
 AppPublisher=Ryan529616
-AppPublisherURL=https://github.com/Ryan529616/kg-reader
-AppSupportURL=https://github.com/Ryan529616/kg-reader/issues
+AppPublisherURL=https://github.com/Ryan529616/Omnivoir
+AppSupportURL=https://github.com/Ryan529616/Omnivoir/issues
 #if Pos("-", Version) > 0
 VersionInfoVersion={#Copy(Version, 1, Pos("-", Version) - 1)}
 #else

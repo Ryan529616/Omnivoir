@@ -1,8 +1,8 @@
 # Omnivoir 使用手冊
 
-[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/kg-reader/#zh) · [v1.2.0](https://github.com/Ryan529616/kg-reader/releases/tag/v1.2.0)
+[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
 
-**原本就在用 KG Reader？** Omnivoir 1.2.0 沿用原來的資料夾，Windows 執行檔仍叫做 `KGReader.exe`。升級前請備份閱讀紀錄和原始文件。
+**原本就在用 KG Reader？** Omnivoir 1.2.1 沿用原來的資料夾，Windows 執行檔仍叫做 `KGReader.exe`。升級前請備份閱讀紀錄和原始文件。若 1.2.0 在儲存庫改名後無法檢查更新，請手動下載 1.2.1。
 
 ## 先從眼前的資料開始
 
@@ -65,8 +65,8 @@
 
 ## 下載
 
-1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-setup.exe)。已包含 Node.js 和 .NET。
-2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
+1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe)。已包含 Node.js 和 .NET。
+2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
 3. 按「安裝」，只會安裝到你的 Windows 帳號。
 
 不想安裝的話，改下載 `windows-x64.zip`，按右鍵選「解壓縮全部」，再打開資料夾裡的 `KGReader.exe`。要先解壓縮，直接在 zip 裡打開不會動。
@@ -75,7 +75,7 @@
 
 需要 Apple 晶片（M1 以後）和 macOS 14 以上，不必另外安裝 Node.js。
 
-1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
+1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
 2. 打開映像檔，將 **Omnivoir** 拖到「應用程式」。這一版採用臨時簽章，尚未經 Apple 公證。請在開啟前確認來源及電腦的安全設定。
 
 第一次按「語音」時，macOS 會問能不能用麥克風。
@@ -172,7 +172,7 @@ node tools/pack.mjs
 
 介面文字在程式碼裡是中文，英文放在 `locales/en.json`。`node tools/locale.mjs` 會列出還沒翻的。
 
-遇到問題可以開 [issue](https://github.com/Ryan529616/kg-reader/issues)，中文英文都可以。
+遇到問題可以開 [issue](https://github.com/Ryan529616/Omnivoir/issues)，中文英文都可以。
 
 ## 授權
 

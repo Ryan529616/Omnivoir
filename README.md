@@ -1,14 +1,14 @@
 # <img src="docs/mark.svg" width="36" alt=""> Omnivoir
 
-**English** · [繁體中文](README.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/kg-reader/#en) · [Guide](GUIDE.md) · [v1.2.0](https://github.com/Ryan529616/kg-reader/releases/tag/v1.2.0)
+**English** · [繁體中文](README.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [Guide](GUIDE.md) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
 
 **Read anything. Ask right here.** Open a paper, slide deck, image or design. Select a detail to discuss it with your AI assistant, or follow a figure back to the exact passage that explains it.
 
-[Windows x64 installer](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-setup.exe) · [Portable ZIP](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-windows-x64.zip) · [Mac · Apple silicon](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.md#run-it-from-source) · [Checksums](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/SHA256SUMS.txt)
+[Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe) · [Portable ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-windows-x64.zip) · [Mac · Apple silicon](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.md#run-it-from-source) · [Checksums](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt)
 
 ![Start with a document or a question](docs/start-en.png)
 
-KG Reader is now **Omnivoir**. Open a file or start a conversation on the same home screen. Windows can restore your windows, tabs, reading positions and drafts when applying an update.
+**Omnivoir 1.2.1** keeps update checks working after the GitHub repository rename. If 1.2.0 cannot check for updates, download 1.2.1 manually once. Open a file or start a conversation on the same home screen. Windows can restore your windows, tabs, reading positions and drafts when applying an update.
 
 ## Try it with one figure
 

@@ -2,7 +2,6 @@ import {esc} from './render.js';
 
 const $=id=>document.getElementById(id);
 const en=document.documentElement.lang.startsWith('en'),t=(zh,english)=>en?english:zh;
-const site='https://github.com/Ryan529616/kg-reader/releases';
 const messages={
   busy:t('有視窗正在處理工作或開著對話框。請等完成後再套用。','Finish active work and close dialogs in all windows first.'),
   private:t('請先結束匿名閱讀，更新不會保存匿名內容。','Finish private reading first. Private content is not saved.'),
@@ -68,7 +67,7 @@ export function setupUpdates({api,host,has,settings,toast,prepare,restore,freshn
       <div class="update-row"><span role="status">${esc(title)}<small>${checked?t('上次檢查 ','Last checked ')+new Date(checked).toLocaleString():''}</small></span>
       ${checking||pending||downloading?'':btn('check',t('檢查更新','Check for updates'))}</div>
       ${r?`<div class="release">${r.notes?`<details ${showNotes?'open':''}><summary>${t('更新內容','Release notes')}</summary><p>${esc(r.notes)}</p></details>`:''}
-        <a href="${site}/tag/v${encodeURIComponent(r.version)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         ${error?`<small role="alert">${messages[error]}</small>`:''}
         ${downloading?`<progress max="${r.size}" value="${received}"></progress> ${Math.floor(received*100/r.size)}% ${btn('cancel',t('取消下載','Cancel download'))}`:
           r.ready?btn('install',t('安裝並重新啟動','Install and restart'),true):

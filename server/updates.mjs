@@ -4,8 +4,10 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Readable,Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 
-const endpoint='https://api.github.com/repos/Ryan529616/kg-reader/releases/latest';
-const downloads='https://github.com/Ryan529616/kg-reader/releases/download/';
+const repository=1509207153;
+const owner='https://github.com/Ryan529616/';
+const named='https://api.github.com/repos/Ryan529616/Omnivoir';
+const endpoint='https://api.github.com/repositories/'+repository+'/releases/latest';
 const headers={'User-Agent':'Omnivoir-Updater','Accept':'application/vnd.github+json'};
 const stable=/^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
 const day=86400000;
@@ -33,13 +35,17 @@ export function releaseInfo(json,current){
   if(!json || typeof json.tag_name!=='string' || !json.tag_name.startsWith('v') || json.draft!==false || json.prerelease!==false)throw Error('release');
   const version=json.tag_name.slice(1);
   if(!stable.test(version)||!stable.test(current))throw Error('version');
+  const tag='/releases/tag/'+json.tag_name;
+  if(typeof json.html_url!=='string'||!json.html_url.startsWith(owner)||!json.html_url.endsWith(tag))throw Error('project');
+  const slug=json.html_url.slice(owner.length,-tag.length);
+  if(!/^[A-Za-z0-9_.-]{1,100}$/.test(slug)||slug==='.'||slug==='..')throw Error('project');
   const a=version.split('.').map(Number),b=current.split('.').map(Number);
   if((a[0]-b[0]||a[1]-b[1]||a[2]-b[2])<=0)return null;
   const name='Omnivoir-'+version+'-setup.exe';
-  const url=downloads+'v'+version+'/'+name;
+  const url=owner+slug+'/releases/download/v'+version+'/'+name;
   const matches=json.assets?.filter(x=>x.name===name)??[];
   const asset=matches.length===1?matches[0]:null;
-  const release={version,notes:typeof json.body==='string'?json.body.slice(0,5000):''};
+  const release={version,link:json.html_url,notes:typeof json.body==='string'?json.body.slice(0,5000):''};
   if(asset?.browser_download_url===url && asset.state==='uploaded' && Number.isSafeInteger(asset.size) &&
      asset.size>0 && asset.size<1024**3 && /^sha256:[0-9a-f]{64}$/.test(asset.digest)){
     release.asset={name,url,size:asset.size,sha:asset.digest.slice(7)};
@@ -47,8 +53,9 @@ export function releaseInfo(json,current){
   return release;
 }
 
-async function fetchRelease(request){
-  const r=await request(endpoint,{headers,redirect:'error',signal:AbortSignal.timeout(15000)});
+async function metadata(request,url,signal,optional=false){
+  const r=await request(url,{headers,redirect:'manual',signal});
+  if(optional && [301,302,307,308,404,410].includes(r.status)){await r.body?.cancel();return null;}
   if(!r.ok)throw Error('network');
   const parts=[];let bytes=0;
   for await(const chunk of r.body){
@@ -56,6 +63,20 @@ async function fetchRelease(request){
     parts.push(chunk);
   }
   return JSON.parse(Buffer.concat(parts).toString());
+}
+
+// A redirect is never permission to contact a new host. If the numeric
+// route is unavailable, check the documented repository route by ID first.
+async function fetchRelease(request,cancel){
+  const timeout=AbortSignal.timeout(15000);
+  const signal=cancel?AbortSignal.any([cancel,timeout]):timeout;
+  const latest=await metadata(request,endpoint,signal,true);
+  if(latest!==null)return latest;
+  const repo=await metadata(request,named,signal);
+  if(repo.id!==repository||repo.url!==named)throw Error('project');
+  const release=await metadata(request,named+'/releases/latest',signal);
+  if(release.html_url!==repo.html_url+'/releases/tag/'+release.tag_name)throw Error('project');
+  return release;
 }
 
 async function download(asset,dir,request,progress,signal){
@@ -101,13 +122,13 @@ export function updateService({dataDir,version,installed=false,offline=false,req
   const persist=()=>{
     fs.mkdirSync(dir,{recursive:true});
     const a=available?.asset;
-    const release=available && {tag_name:'v'+available.version,draft:false,prerelease:false,body:available.notes,
+    const release=available && {tag_name:'v'+available.version,html_url:available.link,draft:false,prerelease:false,body:available.notes,
       assets:a?[{name:a.name,size:a.size,digest:'sha256:'+a.sha,state:'uploaded',browser_download_url:a.url}]:[]};
     fs.writeFileSync(file+'.tmp',JSON.stringify({...policy,checked,version,release}),{mode:0o600});
     fs.renameSync(file+'.tmp',file);
   };
   const status=()=>({policy:{...policy},installed,checked,checking:!!checking,downloading:!!transfer,received,error,
-    release:available && {version:available.version,notes:available.notes,canDownload:!!available.asset&&installed,
+    release:available && {version:available.version,link:available.link,notes:available.notes,canDownload:!!available.asset&&installed,
       size:available.asset?.size,ready:!!ready && ready===available.asset?.sha}});
   function begin(){
     const asset=available?.asset;
@@ -122,7 +143,12 @@ export function updateService({dataDir,version,installed=false,offline=false,req
         for await(const chunk of fs.createReadStream(cached,{signal}))hash.update(chunk);
         if(hash.digest('hex')===asset.sha)return;
       }
-      await download(asset,dir,request,n=>received=n,signal);
+      // A cached release may predate a rename. Re-resolve the URL by ID
+      // without silently changing the file the user agreed to download.
+      const latest=releaseInfo(await fetchRelease(request,signal),version);
+      if(latest?.asset?.name!==asset.name||latest.asset.sha!==asset.sha||latest.asset.size!==asset.size)throw Error('integrity');
+      available=latest;persist();
+      await download(latest.asset,dir,request,n=>received=n,signal);
     };
     get()
       .then(()=>{ready=asset.sha;})

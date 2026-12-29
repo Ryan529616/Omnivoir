@@ -1,8 +1,8 @@
 # Omnivoir guide
 
-[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/kg-reader/#en) · [v1.2.0](https://github.com/Ryan529616/kg-reader/releases/tag/v1.2.0)
+[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
 
-**Moving from KG Reader?** Omnivoir 1.2.0 uses the existing data folders. Back up your records and original documents before upgrading. The Windows executable is still named `KGReader.exe`.
+**Moving from KG Reader?** Omnivoir 1.2.1 uses the existing data folders. Back up your records and original documents before upgrading. If 1.2.0 cannot find the latest release after the repository rename, download the new installer manually. The Windows executable is still named `KGReader.exe`.
 
 ## Find your place
 
@@ -67,8 +67,8 @@ Start with **Discover**. No account is needed to read the six offline guides, ad
 
 ## Download
 
-1. Download the [Windows x64 installer](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-setup.exe). It includes Node.js and .NET.
-2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
+1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe). It includes Node.js and .NET.
+2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
 3. Choose **Install** to install for your Windows account.
 
 If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `KGReader.exe` in the extracted folder. It doesn't work from inside the zip.
@@ -77,7 +77,7 @@ If you'd rather not install anything, download the `windows-x64.zip` file instea
 
 You need Apple silicon (M1 or later) and macOS 14 or later. You don't need to install Node.js.
 
-1. Download the [Apple silicon disk image](https://github.com/Ryan529616/kg-reader/releases/download/v1.2.0/Omnivoir-1.2.0-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
+1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
 2. Open the disk image and drag **Omnivoir** to **Applications**. This build has an ad hoc signature and has not been notarized by Apple. Check the source and your Mac’s security policy before opening it.
 
 The first time you press **Voice**, macOS asks whether Omnivoir may use the microphone.
@@ -177,7 +177,7 @@ node tools/pack.mjs
 
 The interface text in the code is in Traditional Chinese, and the English is in `locales/en.json`. `node tools/locale.mjs` lists what isn't translated yet.
 
-If something doesn't work, open an [issue](https://github.com/Ryan529616/kg-reader/issues), in English or Chinese.
+If something doesn't work, open an [issue](https://github.com/Ryan529616/Omnivoir/issues), in English or Chinese.
 
 ## License
 
