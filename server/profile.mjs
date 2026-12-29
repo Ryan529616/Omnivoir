@@ -28,6 +28,9 @@ export function defaultProfile(home) {
   return current;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Older Node versions lack import.meta.main. macOS can launch through
+// /var while the actual module URL starts with /private/var.
+if (import.meta.main ?? (process.argv[1] && fs.existsSync(process.argv[1]) &&
+    import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href)) {
   defaultProfile(process.argv[2]);
 }
