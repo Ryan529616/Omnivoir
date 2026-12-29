@@ -30,7 +30,7 @@ for (const [m, l] of Object.entries(PARTS)) for (const f of l) copy(path.join(RO
 
 /* ---------- licences: those of pdf.js, KaTeX and acorn stand next to them ---------- */
 copy(path.join(ROOT, 'licenses'), 'licenses'); if (!process.version.startsWith('v24.')) console.warn(`licenses/Node.js.txt is the one of Node.js 24, and this is ${process.version}: take the LICENSE of that version.`);
-const nuget = process.env.NUGET_PACKAGES || path.join(os.homedir(), '.nuget/packages'), assets = JSON.parse(fs.readFileSync(path.join(ROOT, 'tmp/app-build-alone/obj/KGReader/project.assets.json'), 'utf8'));
+const nuget = process.env.NUGET_PACKAGES || path.join(os.homedir(), '.nuget/packages'), assets = JSON.parse(fs.readFileSync(path.join(ROOT, 'tmp/app-build-alone/obj/Omnivoir/project.assets.json'), 'utf8'));
 const packs = Object.values(assets.project.frameworks).flatMap(f => f.downloadDependencies || []), of = n => path.join(nuget, n.toLowerCase(), packs.find(p => p.name === n).version.match(/[\d.]+/)[0]);
 const web = path.join(nuget, Object.keys(assets.libraries).find(l => l.startsWith('Microsoft.Web.WebView2/')).toLowerCase());
 for (const [from, to] of [[path.join(of('Microsoft.NETCore.App.Runtime.win-x64'), 'LICENSE.TXT'), 'dotnet.txt'], [path.join(of('Microsoft.NETCore.App.Runtime.win-x64'), 'THIRD-PARTY-NOTICES.TXT'), 'dotnet-third-party.txt'], [path.join(of('Microsoft.WindowsDesktop.App.Runtime.win-x64'), 'LICENSE'), 'dotnet-windows-desktop.txt'], [path.join(web, 'LICENSE.txt'), 'WebView2.txt'], [path.join(web, 'NOTICE.txt'), 'WebView2-notice.txt']]) copy(from, 'licenses/' + to);

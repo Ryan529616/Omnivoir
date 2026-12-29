@@ -83,9 +83,9 @@ enum Shell {
         // The shell is asked only when nothing was found: that takes a moment.
         if let f = path.split(separator: ":").map({ String($0) + "/node" }).first(where: { !places.contains($0) && fits($0) }) { return f }
         if let old {
-            throw ServerError(T("這台 Mac 的 Node.js 是 \(old)，需要 \(least) 以上的版本。\n請更新 Node.js，再重新打開。", "The Node.js on this Mac is \(old), but \(least) or later is needed.\nUpdate Node.js, then open KG Reader again."))
+            throw ServerError(T("這台 Mac 的 Node.js 是 \(old)，需要 \(least) 以上的版本。\n請更新 Node.js，再重新打開。", "The Node.js on this Mac is \(old), but \(least) or later is needed.\nUpdate Node.js, then open Omnivoir again."))
         }
-        throw ServerError(T("找不到 Node.js。請先安裝 Node.js \(least) 以上的版本，再重新打開。", "Node.js was not found. Install Node.js \(least) or later, then open KG Reader again."))
+        throw ServerError(T("找不到 Node.js。請先安裝 Node.js \(least) 以上的版本，再重新打開。", "Node.js was not found. Install Node.js \(least) or later, then open Omnivoir again."))
     }
 
     /// The versions in a folder of nvm, Volta or fnm, the newest first.

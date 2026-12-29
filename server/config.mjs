@@ -1,6 +1,7 @@
 // All limits and paths in one place. Environment variables override for tests only.
 import fs from 'fs';
 import os from 'os';
+import { defaultProfile } from './profile.mjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -15,11 +16,11 @@ export const config = {
   host: '127.0.0.1',
   port: num(env.KGR_PORT, 8931),       // 8931..8940 are tried in order
   portTries: num(env.KGR_PORT_TRIES, 10),
-  app: env.KGR_APP === '1',             // started by app/KGReader.exe, which shows the page in its own window
+  app: env.KGR_APP === '1',             // started by app/Omnivoir.exe, which shows the page in its own window
   openBrowser: env.KGR_NO_OPEN !== '1' && env.KGR_APP !== '1',
   glasses: env.KGR_GLASSES === '1',
   mayOpen: env.KGR_NO_OPEN !== '1',     // tests never open a browser window
-  dataDir: env.KGR_DATA_DIR || (fs.existsSync(beside) ? beside : path.join(home, 'KG Reader')),
+  dataDir: env.KGR_DATA_DIR || (fs.existsSync(beside) ? beside : defaultProfile(home)),
   codeDir: env.KGR_CODE_DIR || path.join(ROOT, 'server'), // watched for a newer version than the one that is running
 
   // the user's own notes, a folder of Markdown files that is chosen in the settings; what it is called in the texts; the folders in it that count, or that are left out, or count less

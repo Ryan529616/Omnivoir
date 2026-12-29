@@ -115,7 +115,7 @@ async function turn(sha, from, dir) {
   }
   const real = said.filter(([, e]) => !/^none/.test(e)), [by, e] = real[0] || [];
   if (!by) throw new SlidesError(process.platform === 'darwin' ? '要打開 PowerPoint 檔，這台 Mac 要有 PowerPoint 或 Keynote。也可以先把它存成 PDF 再打開。' : '要打開 PowerPoint 檔，這台電腦要有 PowerPoint 或 LibreOffice。也可以先把它存成 PDF 再打開。', 'missing');
-  if (/-1743|not authori[sz]ed/i.test(e)) throw new SlidesError(`Mac 沒有允許 KG Reader 使用 ${by}。到「系統設定」的「隱私權與安全性」，在「自動化」裡把它打開，再試一次。`);
+  if (/-1743|not authori[sz]ed/i.test(e)) throw new SlidesError(`Mac 沒有允許 Omnivoir 使用 ${by}。到「系統設定」的「隱私權與安全性」，在「自動化」裡把它打開，再試一次。`);
   throw new SlidesError(e === 'late' ? `${by} 太久沒有做完。請先用它打開這份檔案，看有沒有要回答的視窗。` : `${by} 沒辦法把這份檔案轉成 PDF。請先用它打開看看，也可以自己存成 PDF 再打開。`);
 }
 /** The ones that were not opened for the longest time go first. */

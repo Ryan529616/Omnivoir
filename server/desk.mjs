@@ -59,7 +59,7 @@ async function work(t, job, q, near, o) {
     const teach = o.teaching?.(t.id,cast,job.ctl.signal,id=>{ created=id; used+='\n'+id; },t.workspace);
     try {
       const old = !t.workspace && t.session?.vendor === vendor ? t.session : null;
-      const r = await o.desk({ question: q, history: t.turns, near, model: job.model, signal: job.ctl.signal, onDelta: s => cast({ delta: s }), open: { ...o.handlers(cast), teaching:teach?.binding, key: t.id, resume: old?.id, seen: old?.turns || 0, name: say(`KG Reader：${titleOf(t)}`), onUse: raw => { used += '\n' + clip(typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''), 3000); } } });
+      const r = await o.desk({ question: q, history: t.turns, near, model: job.model, signal: job.ctl.signal, onDelta: s => cast({ delta: s }), open: { ...o.handlers(cast), teaching:teach?.binding, key: t.id, resume: old?.id, seen: old?.turns || 0, name: say(`Omnivoir：${titleOf(t)}`), onUse: raw => { used += '\n' + clip(typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''), 3000); } } });
       Object.assign(turn, { answer: r.answer, ms: r.ms, model: r.model, ...(r.steps?.length && { steps: r.steps }) }); if (r.session) t.session = { vendor, id: r.session, turns: t.turns.length + 1 };
     } catch (e) { // what was done and written until then stays, and so does the agent's session: it can be told to go on
       const known = e instanceof InputError || e instanceof AgentError; if (!known) console.error(turn.at, 'desk', e);

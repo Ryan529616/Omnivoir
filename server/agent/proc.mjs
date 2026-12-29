@@ -41,7 +41,7 @@ function terminal(exe, args, env) {
   if (process.env.KGR_NO_OPEN) return exe && spawn(exe, args, { env, stdio: 'ignore' }).on('error', () => { }).unref();
   let what = os.homedir();
   if (exe) {
-    const was = process.env, q = s => `'${String(s).replace(/'/g, "'\\''")}'`, own = [...Object.keys(was).filter(k => env[k] == null && /^\w+$/.test(k)).map(k => `unset ${k}\n`), ...Object.keys(env).filter(k => env[k] != null && env[k] !== was[k]).map(k => `export ${k}=${q(env[k])}\n`)].join(''), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kg-reader-')); what = path.join(dir, 'KG Reader.command');
+    const was = process.env, q = s => `'${String(s).replace(/'/g, "'\\''")}'`, own = [...Object.keys(was).filter(k => env[k] == null && /^\w+$/.test(k)).map(k => `unset ${k}\n`), ...Object.keys(env).filter(k => env[k] != null && env[k] !== was[k]).map(k => `export ${k}=${q(env[k])}\n`)].join(''), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kg-reader-')); what = path.join(dir, 'Omnivoir.command');
     fs.writeFileSync(what, `#!/bin/sh\nrm -rf -- ${q(dir)}\ncd; clear\n${own}${[exe, ...args].map(q).join(' ')}\n`, { mode: 0o700 });
   }
   spawn('open', ['-a', 'Terminal', what], { stdio: 'ignore', detached: true }).on('error', () => { }).unref();
@@ -55,7 +55,7 @@ export function openWindow(exe, args = [], env = process.env) {
   if (process.platform === 'darwin') return terminal(exe, args, env);
   if (process.platform !== 'win32') throw new AgentError('input', '這個按鈕只有 Windows 能用。請自己打開終端機執行。');
   const put = s => (/[\s&()^]/.test(s) ? `"${s}"` : s), own = exe ? `cmd.exe /d /s /c "${exe.includes('\\') ? '.\\' : ''}${path.basename(exe)} ${args.map(put).join(' ')} & pause"` : 'powershell.exe -NoLogo', at = exe && path.dirname(exe);
-  const [file, list] = process.env.KGR_NO_OPEN ? [exe || 'powershell.exe', exe ? args : ['-NoProfile', '-Command', 'exit']] : ['cmd.exe', ['/d', '/s', '/c', `"start "KG Reader" ${own}"`]]; // a test sees no window
+  const [file, list] = process.env.KGR_NO_OPEN ? [exe || 'powershell.exe', exe ? args : ['-NoProfile', '-Command', 'exit']] : ['cmd.exe', ['/d', '/s', '/c', `"start "Omnivoir" ${own}"`]]; // a test sees no window
   spawn(file, list, { cwd: at && at !== '.' ? at : os.homedir(), env, stdio: 'ignore', detached: !process.env.KGR_NO_OPEN, windowsHide: true, windowsVerbatimArguments: file === 'cmd.exe' }).on('error', () => { }).unref();
 }
 

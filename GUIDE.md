@@ -1,8 +1,12 @@
 # Omnivoir guide
 
-[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
+[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
 
-**Moving from KG Reader?** Omnivoir 1.2.1 uses the existing data folders. Back up your records and original documents before upgrading. If 1.2.0 cannot find the latest release after the repository rename, download the new installer manually. The Windows executable is still named `KGReader.exe`.
+**Upgrading**　Close the previous version and back up your original documents. If 1.2.0 cannot check for updates, download this release manually. Update custom Windows shortcuts to Omnivoir.exe.
+
+If only the old default KG Reader folder exists, first launch copies it to a sibling folder named KG Reader.backup-XXXXXX/data and renames the original to Omnivoir. Allow enough space for one copy. When both folders exist, Omnivoir uses its own folder and leaves the old one untouched. To restore, quit the app, set the current folder aside and copy the backed-up data folder into its place as Omnivoir. Uninstalling leaves that backup intact.
+
+Custom KGR_DATA_DIR paths and portable data folders stay in place. For portable upgrades, copy the existing data folder next to the new executable before starting it. Verify your records before removing the old copy.
 
 ## Find your place
 
@@ -67,17 +71,17 @@ Start with **Discover**. No account is needed to read the six offline guides, ad
 
 ## Download
 
-1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe). It includes Node.js and .NET.
-2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
+1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe). It includes Node.js and .NET.
+2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
 3. Choose **Install** to install for your Windows account.
 
-If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `KGReader.exe` in the extracted folder. It doesn't work from inside the zip.
+If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `Omnivoir.exe` in the extracted folder. It doesn't work from inside the zip.
 
 ### On a Mac
 
 You need Apple silicon (M1 or later) and macOS 14 or later. You don't need to install Node.js.
 
-1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
+1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
 2. Open the disk image and drag **Omnivoir** to **Applications**. This build has an ad hoc signature and has not been notarized by Apple. Check the source and your Mac’s security policy before opening it.
 
 The first time you press **Voice**, macOS asks whether Omnivoir may use the microphone.
@@ -132,9 +136,9 @@ These companies may change their rules. If one of them stops working here, switc
 
 ## Where your data is
 
-Questions, highlights and settings are in `%LOCALAPPDATA%\KG Reader`, away from the program. On a Mac they are in `~/Library/Application Support/KG Reader`. Conversations in Normal mode are also kept in the history of Claude Code, Codex or Antigravity.
+Questions, highlights and settings are in `%LOCALAPPDATA%\Omnivoir`, away from the program. On a Mac they are in `~/Library/Application Support/Omnivoir`. Conversations in Normal mode are also kept in the history of Claude Code, Codex or Antigravity.
 
-On Linux the default data directory is `$XDG_DATA_HOME/KG Reader`, falling back to `~/.local/share/KG Reader`. An existing `data/` next to the source or a `KGR_DATA_DIR` override takes precedence. Browser-only items such as recent file handles and saved books also depend on your browser profile.
+On Linux the default data directory is `$XDG_DATA_HOME/Omnivoir`, falling back to `~/.local/share/Omnivoir`. An existing `data/` next to the source or a `KGR_DATA_DIR` override takes precedence. Browser-only items such as recent file handles and saved books also depend on your browser profile.
 
 **Settings → Updates** checks GitHub for the latest stable release once a day while the reader is open. This is on by default. Disable automatic checks here, or set `KGR_NO_UPDATES=1` before starting for no update requests. No documents, questions or file names accompany the request.
 
@@ -142,9 +146,9 @@ On Windows, closing the window leaves the program in the system tray.
 
 - **Installed Windows app** — Review the release notes, then select **Download and verify**. Background downloads are optional. The app compares the installer with the SHA-256 digest reported by GitHub. This check does not establish a publisher signature. Confirm **Install and restart** to continue. The reader normally restores the windows, tabs, positions and drafts it saved for this update. Finish active requests and private reading first. For files held only in memory, save a copy before closing the tab. You can also download and run the setup manually.
 - **Remove**: go to **Settings > Apps > Installed apps** in Windows. It asks whether to delete your records as well, and keeps them unless you say yes. Your PDF files are never deleted.
-- **If you use the zip**: right-click the icon and choose **Quit** first. To update, extract the new zip and delete the old folder. To remove it, turn off **Start in the background when you sign in to Windows** and the **Open with** entry in the settings, then delete the program folder. To delete your records as well, also delete `%LOCALAPPDATA%\KG Reader`.
+- **If you use the zip**: right-click the icon and choose **Quit** first. To update, extract the new zip and delete the old folder. To remove it, turn off **Start in the background when you sign in to Windows** and the **Open with** entry in the settings, then delete the program folder. To delete your records as well, also delete `%LOCALAPPDATA%\Omnivoir`.
 - **From the zip to the setup**: quit the reader, run the setup, and delete the old folder. Your records are found again.
-- **On a Mac**: after you close the window, the program stays in the Dock. Quit it with ⌘Q first. To update, drag the new version onto Applications and choose **Replace**. To remove it, move Omnivoir from Applications to the Trash. To delete your records as well, also delete `~/Library/Application Support/KG Reader`.
+- **On a Mac**: after you close the window, the program stays in the Dock. Quit it with ⌘Q first. To update, drag the new version onto Applications and choose **Replace**. To remove it, move Omnivoir from Applications to the Trash. To delete your records as well, also delete `~/Library/Application Support/Omnivoir`.
 
 ## Run it from source
 

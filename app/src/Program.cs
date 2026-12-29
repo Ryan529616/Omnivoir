@@ -1,8 +1,8 @@
-// KG Reader as a Windows program: one tray icon, any number of windows, and the local server behind them without a console window.
-//   KGReader.exe [file.pdf ...]   open the reader, or these files
-//   KGReader.exe --tray           only wait in the tray
-//   KGReader.exe --quit           end the running one
-//   KGReader.exe --forget         before it is removed: no start with Windows and no place in "open with" any more, as far as they are this program's
+// Omnivoir as a Windows program: one tray icon, any number of windows, and the local server behind them without a console window.
+//   Omnivoir.exe [file.pdf ...]   open the reader, or these files
+//   Omnivoir.exe --tray           only wait in the tray
+//   Omnivoir.exe --quit           end the running one
+//   Omnivoir.exe --forget         before it is removed: no start with Windows and no place in "open with" any more, as far as they are this program's
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -16,7 +16,9 @@ static class Program
     /// <summary>The project folder: the one that holds server\server.mjs.</summary>
     internal static readonly string Home = FindHome();
     /// <summary>Questions, highlights and settings: in the user's own folder, where a new version of the program never touches them, or in `data` next to the program when there is one. server/config.mjs has the same rule.</summary>
-    internal static readonly string Data = Environment.GetEnvironmentVariable("KGR_DATA_DIR") is { Length: > 0 } d ? d : Directory.Exists(Path.Combine(Home, "data")) ? Path.Combine(Home, "data") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KG Reader");
+    static readonly string Profiles = Environment.GetEnvironmentVariable("KGR_APP_TEST") == "1" && Environment.GetEnvironmentVariable("LOCALAPPDATA") is { Length: > 0 } testRoot ? testRoot : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    static readonly string? Custom = Environment.GetEnvironmentVariable("KGR_DATA_DIR") is { Length: > 0 } d ? d : Directory.Exists(Path.Combine(Home, "data")) ? Path.Combine(Home, "data") : null;
+    internal static readonly string Data = Custom ?? Path.Combine(Profiles, "Omnivoir");
     /// <summary>Tests only: windows stay outside the screen and never take the keyboard.</summary>
     internal static readonly bool Test = Environment.GetEnvironmentVariable("KGR_APP_TEST") == "1";
     /// <summary>A test has no tray icon unless it asks for one.</summary>
@@ -36,6 +38,20 @@ static class Program
             if (File.Exists(Path.Combine(d.FullName, "server", "server.mjs"))) return d.FullName;
         return AppContext.BaseDirectory;
 #endif
+    }
+
+    // Run after acquiring the instance mutex and before even app.log or
+    // WebView2 can create a new directory and hide the old profile.
+    static void PrepareProfile()
+    {
+        if (Custom != null || Directory.Exists(Data) || !Directory.Exists(Path.Combine(Profiles, "KG Reader"))) return;
+        var info = new System.Diagnostics.ProcessStartInfo(Server.Node()) {
+            UseShellExecute = false, CreateNoWindow = true,
+            ArgumentList = { Path.Combine(Home, "server", "profile.mjs"), Profiles }
+        };
+        using var child = System.Diagnostics.Process.Start(info) ?? throw new IOException();
+        child.WaitForExit();
+        if (child.ExitCode != 0 || !Directory.Exists(Data)) throw new IOException();
     }
 
     internal static void Log(string line)
@@ -61,6 +77,11 @@ static class Program
         {
             if (args.Contains("--quit")) return 0;
             ApplicationConfiguration.Initialize();
+            try { PrepareProfile(); }
+            catch {
+                if (!Test) MessageBox.Show(Words.T("無法搬移舊版閱讀紀錄。請關閉舊版、檢查磁碟空間和資料夾權限後重試。", "Could not move your reading records. Close the older version and check disk space and permissions, then retry.") + "\n" + Profiles, "Omnivoir");
+                return 1;
+            }
             Application.ThreadException += (_, e) => Log("error: " + e.Exception);
             using var app = new ReaderApp();
             using var stop = new CancellationTokenSource();
@@ -81,7 +102,7 @@ static class Program
         }
     }
 
-    /// <summary>Hands the request to the KG Reader that is already running, and lets it come to the front.</summary>
+    /// <summary>Hands the request to the Omnivoir that is already running, and lets it come to the front.</summary>
     static bool Send(string[] args)
     {
         try

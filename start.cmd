@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title KG Reader
+title Omnivoir
 cd /d "%~dp0"
 set "KGR_ZH="
 "%SystemRoot%\System32\reg.exe" query "HKCU\Control Panel\International" /v LocaleName 2>nul | "%SystemRoot%\System32\find.exe" /i "zh-" >nul && set "KGR_ZH=1"

@@ -56,7 +56,7 @@ export function voiceRPC(signal, event, executable = codexExe(), args = config.c
     else entry.resolve(packet.result);
   });
   async function init() {
-    await call('initialize',{clientInfo:{name:'kg_reader',title:'KG Reader',version:config.version},capabilities:{experimentalApi:true}});
+    await call('initialize',{clientInfo:{name:'kg_reader',title:'Omnivoir',version:config.version},capabilities:{experimentalApi:true}});
     write({method:'initialized'});
     const result=await call('account/read',{refreshToken:false});
     if(result?.account?.type!=='chatgpt')throw auth();

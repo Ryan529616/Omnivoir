@@ -22,7 +22,7 @@ sealed class Server : IDisposable
     }
 
     /// <summary>The one that came with the program, or the one installed on this computer.</summary>
-    static string Node()
+    internal static string Node()
     {
         if (Path.Combine(Program.Home, "runtime", "node.exe") is var ours && File.Exists(ours)) return ours;
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs")))
@@ -33,7 +33,7 @@ sealed class Server : IDisposable
     /// <summary>Says so when files are missing. Opened inside the zip, the program stands alone, without even the loader of the browser part, so this comes before everything else.</summary>
     internal static void Whole()
     {
-        if (!File.Exists(Path.Combine(Program.Home, "server", "server.mjs"))) throw new ServerError(T("其他檔案不在旁邊。\n請先把整個 zip 解壓縮，再打開裡面的 KGReader.exe。\n用安裝檔裝的，再執行一次安裝檔就好。", "The other files are not next to this one.\nUnpack the whole zip first, then open KGReader.exe in it.\nIf you used the setup, run it again."));
+        if (!File.Exists(Path.Combine(Program.Home, "server", "server.mjs"))) throw new ServerError(T("其他檔案不在旁邊。\n請先把整個 zip 解壓縮，再打開裡面的 Omnivoir.exe。\n用安裝檔裝的，再執行一次安裝檔就好。", "The other files are not next to this one.\nUnpack the whole zip first, then open Omnivoir.exe in it.\nIf you used the setup, run it again."));
         if (!Directory.Exists(Path.Combine(Program.Home, "node_modules", "pdfjs-dist"))) throw new ServerError(T("需要的套件還沒安裝。請在專案資料夾執行一次 start.cmd。", "The packages it needs are not installed. Run start.cmd in the project folder once."));
     }
 

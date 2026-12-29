@@ -1,8 +1,12 @@
 # Omnivoir 使用手冊
 
-[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
+[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
 
-**原本就在用 KG Reader？** Omnivoir 1.2.1 沿用原來的資料夾，Windows 執行檔仍叫做 `KGReader.exe`。升級前請備份閱讀紀錄和原始文件。若 1.2.0 在儲存庫改名後無法檢查更新，請手動下載 1.2.1。
+**從舊版升級**　先關閉舊版並備份原始文件。若 1.2.0 無法檢查更新，請手動下載。Windows 主程式改名為 Omnivoir.exe，請更新自訂捷徑。
+
+若只有舊的預設資料夾 KG Reader，首次啟動會先在同層建立 KG Reader.backup-隨機碼/data 備份，再將原資料夾改名為 Omnivoir。請先預留一份資料的空間。若兩個資料夾都存在，會使用 Omnivoir，兩份資料不會合併。若要還原，先結束程式，把目前的資料夾另存，再將備份中的 data 複製到原本位置並命名為 Omnivoir。解除安裝會保留這份備份。
+
+自訂 KGR_DATA_DIR 和程式旁的 data 不會搬移。使用免安裝版時，請先將原有的 data 複製到新程式旁，確認紀錄後再整理舊版。
 
 ## 先從眼前的資料開始
 
@@ -65,17 +69,17 @@
 
 ## 下載
 
-1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe)。已包含 Node.js 和 .NET。
-2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
+1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe)。已包含 Node.js 和 .NET。
+2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
 3. 按「安裝」，只會安裝到你的 Windows 帳號。
 
-不想安裝的話，改下載 `windows-x64.zip`，按右鍵選「解壓縮全部」，再打開資料夾裡的 `KGReader.exe`。要先解壓縮，直接在 zip 裡打開不會動。
+不想安裝的話，改下載 `windows-x64.zip`，按右鍵選「解壓縮全部」，再打開資料夾裡的 `Omnivoir.exe`。要先解壓縮，直接在 zip 裡打開不會動。
 
 ### Mac
 
 需要 Apple 晶片（M1 以後）和 macOS 14 以上，不必另外安裝 Node.js。
 
-1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
+1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
 2. 打開映像檔，將 **Omnivoir** 拖到「應用程式」。這一版採用臨時簽章，尚未經 Apple 公證。請在開啟前確認來源及電腦的安全設定。
 
 第一次按「語音」時，macOS 會問能不能用麥克風。
@@ -128,9 +132,9 @@
 
 ## 資料放在哪
 
-問答、畫線和設定都在 `%LOCALAPPDATA%\KG Reader`，和程式分開。Mac 上是 `~/Library/Application Support/KG Reader`。「一般」模式的對話也會留在 Claude Code、Codex 或 Antigravity 自己的紀錄裡。
+問答、畫線和設定都在 `%LOCALAPPDATA%\Omnivoir`，和程式分開。Mac 上是 `~/Library/Application Support/Omnivoir`。「一般」模式的對話也會留在 Claude Code、Codex 或 Antigravity 自己的紀錄裡。
 
-Linux 預設使用 `$XDG_DATA_HOME/KG Reader`，未設定時使用 `~/.local/share/KG Reader`。若設定了 `KGR_DATA_DIR` 或原始碼目錄已有 `data/`，會優先使用該位置。最近檔案的存取權與儲存的電子書也跟瀏覽器使用者設定檔有關。
+Linux 預設使用 `$XDG_DATA_HOME/Omnivoir`，未設定時使用 `~/.local/share/Omnivoir`。若設定了 `KGR_DATA_DIR` 或原始碼目錄已有 `data/`，會優先使用該位置。最近檔案的存取權與儲存的電子書也跟瀏覽器使用者設定檔有關。
 
 「設定 → 軟體更新」預設在閱讀器開啟期間每天向 GitHub 檢查一次正式版，不附文件、檔名或對話。可以在這裡關閉自動檢查，或在啟動前設定 `KGR_NO_UPDATES=1` 停用更新連線。
 
@@ -138,7 +142,7 @@ Windows 關掉視窗後，程式還在工作列右邊的圖示裡待命。
 
 - **Windows 安裝版更新**　查看更新內容，按「下載並驗證」。背景下載預設關閉。程式會核對 GitHub 提供的 SHA-256，這項檢查無法證明發行者的數位簽章。確認「安裝並重新啟動」後，預設會還原這次更新前的視窗、分頁、位置和草稿。請先完成進行中的問答與匿名閱讀，暫存文件請先另存再關閉分頁。你也可以自行下載安裝檔執行。
 - **移除**：到 Windows 的「設定 > 應用程式 > 已安裝的應用程式」。它會問要不要連紀錄一起刪，沒有選「是」就留著。你的 PDF 不會被刪。
-- **用 zip 的話**：先在圖示上按右鍵，選「結束」。更新是解壓縮新的 zip，再刪掉舊的資料夾。移除是先到設定裡關掉「登入 Windows 時先待命」和「開啟檔案」清單，再刪掉程式資料夾。紀錄也不要的話，再刪掉 `%LOCALAPPDATA%\KG Reader`。
+- **用 zip 的話**：先在圖示上按右鍵，選「結束」。更新是解壓縮新的 zip，再刪掉舊的資料夾。移除是先到設定裡關掉「登入 Windows 時先待命」和「開啟檔案」清單，再刪掉程式資料夾。紀錄也不要的話，再刪掉 `%LOCALAPPDATA%\Omnivoir`。
 - **從 zip 換成安裝檔**：先結束閱讀器，執行安裝檔，再刪掉舊的資料夾。紀錄會自己接上。
 
 ## 從原始碼執行

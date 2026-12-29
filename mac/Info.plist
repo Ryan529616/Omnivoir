@@ -6,8 +6,8 @@
 	<key>CFBundleIdentifier</key><string>app.kgreader.mac</string>
 	<key>CFBundleName</key><string>Omnivoir</string>
 	<key>CFBundleDisplayName</key><string>Omnivoir</string>
-	<key>CFBundleExecutable</key><string>KGReader</string>
-	<key>CFBundleIconFile</key><string>KGReader</string>
+	<key>CFBundleExecutable</key><string>Omnivoir</string>
+	<key>CFBundleIconFile</key><string>Omnivoir</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>CFBundleShortVersionString</key><string>0</string>

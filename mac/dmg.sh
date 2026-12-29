@@ -16,12 +16,12 @@ trap 'rm -rf "$work"' EXIT
 SIGN=- ARCHS=arm64 sh "$root/mac/build.sh" "$work/made" --node "$node"
 app="$work/made/Omnivoir.app"
 inside="$app/Contents"
-version=$(plutil -extract KGReaderVersion raw "$inside/Info.plist")
+version=$(plutil -extract OmnivoirVersion raw "$inside/Info.plist")
 if codesign -dvv "$app" 2>&1 | grep -q '^Authority='; then stop "It is signed with a certificate."; fi
 if LC_ALL=C grep -rlq "$HOME" "$app"; then stop "It holds a path of this Mac: $(LC_ALL=C grep -rl "$HOME" "$app" | head -n 3)"; fi
 
 # ---------- does it start, with nothing but what is in it? ----------
-env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$work" KGR_CHECK_PAGE=1 "$inside/MacOS/KGReader" --self-check >"$work/check" || { cat "$work/check"; stop "The self-check failed."; }
+env -i HOME="$HOME" PATH=/usr/bin:/bin TMPDIR="$work" KGR_CHECK_PAGE=1 "$inside/MacOS/Omnivoir" --self-check >"$work/check" || { cat "$work/check"; stop "The self-check failed."; }
 grep -q "Node.js: .*Resources/runtime/node" "$work/check" || { cat "$work/check"; stop "It does not use its own Node.js."; }
 
 # ---------- the disk image ----------

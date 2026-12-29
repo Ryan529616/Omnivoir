@@ -91,7 +91,7 @@ class CodexLive {
   call(method, params) { const id = ++this.n; return new Promise((ok, no) => { this.calls.set(id, [ok, no]); this.talk.send({ id, method, params }); }); }
   /** Handshake once, then the conversation: a new one, or the earlier one again. */
   async begin() {
-    const { o } = this; await this.call('initialize', { clientInfo: { name: 'kg-reader', title: 'KG Reader', version: '1' }, capabilities: null }); this.talk.send({ method: 'initialized' });
+    const { o } = this; await this.call('initialize', { clientInfo: { name: 'kg-reader', title: 'Omnivoir', version: '1' }, capabilities: null }); this.talk.send({ method: 'initialized' });
     // Read-only: nothing is changed without the user's yes. Whether Codex asks is up to the model, so it is told to; stricter policies ask for every look at a file and then still run the command in the sandbox.
     const own = settings().codexAsk === 'ask' ? { cwd: o.cwd, model: o.model, developerInstructions: o.system + tell().askFirst, sandbox: 'read-only', approvalPolicy: 'on-request' } : { cwd: o.cwd, model: o.model, developerInstructions: o.system };
     const r = o.resume ? await this.call('thread/resume', { threadId: o.resume, excludeTurns: true, ...own }).catch(e => { throw new AgentError('resume', CODEX.failed, e.detail); }) : await this.call('thread/start', { ephemeral: !o.keep, ...own });

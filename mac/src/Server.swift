@@ -30,7 +30,7 @@ final class Server {
     /// Says so when files are missing, before everything else.
     static func whole() throws {
         for f in ["server/server.mjs", "web/index.html", "node_modules/pdfjs-dist"] where !FileManager.default.fileExists(atPath: Program.home.appending(path: f).path) {
-            throw ServerError(T("程式的檔案不完整，少了 \(f)。\n請再安裝一次 KG Reader。", "Some files of the program are missing (\(f)).\nInstall KG Reader again."))
+            throw ServerError(T("程式的檔案不完整，少了 \(f)。\n請再安裝一次 Omnivoir。", "Some files of the program are missing (\(f)).\nInstall Omnivoir again."))
         }
     }
 

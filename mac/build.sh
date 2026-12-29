@@ -38,10 +38,10 @@ mkdir -p "$inside/MacOS" "$res"
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 set --
 for a in ${ARCHS:-arm64 x86_64}; do
-  xcrun swiftc -O -wmo -swift-version 5 -parse-as-library -module-name KGReader -sdk "$sdk" -target "$a-apple-macos14.0" "$root"/mac/src/*.swift -o "$work/KGReader-$a"
-  set -- "$@" "$work/KGReader-$a"
+  xcrun swiftc -O -wmo -swift-version 5 -parse-as-library -module-name Omnivoir -sdk "$sdk" -target "$a-apple-macos14.0" "$root"/mac/src/*.swift -o "$work/Omnivoir-$a"
+  set -- "$@" "$work/Omnivoir-$a"
 done
-xcrun lipo -create "$@" -output "$inside/MacOS/KGReader"
+xcrun lipo -create "$@" -output "$inside/MacOS/Omnivoir"
 
 version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)
 cp "$root/mac/Info.plist" "$inside/Info.plist"
@@ -52,17 +52,17 @@ case "$version" in
 esac
 plutil -replace CFBundleShortVersionString -string "$numeric" "$inside/Info.plist"
 plutil -replace CFBundleVersion -string "$build" "$inside/Info.plist"
-plutil -insert KGReaderVersion -string "$version" "$inside/Info.plist"
+plutil -insert OmnivoirVersion -string "$version" "$inside/Info.plist"
 
 # ---------- the icon ----------
-icons=$work/KGReader.iconset
+icons=$work/Omnivoir.iconset
 mkdir "$icons"
 for s in 16 32 128 256 512; do
   d=$((s * 2))
   sips -z $s $s "$root/mac/icon.png" --out "$icons/icon_${s}x${s}.png" >/dev/null
   sips -z $d $d "$root/mac/icon.png" --out "$icons/icon_${s}x${s}@2x.png" >/dev/null
 done
-iconutil -c icns "$icons" -o "$res/KGReader.icns"
+iconutil -c icns "$icons" -o "$res/Omnivoir.icns"
 
 # ---------- the server and the page; of the libraries, what they load (the same as in tools/pack.mjs) ----------
 for d in server web locales; do cp -RL "$root/$d" "$res/$d"; done
@@ -111,5 +111,5 @@ codesign --verify --strict "$app"
 mkdir -p "$out"
 rm -rf "$out/Omnivoir.app"
 ditto "$app" "$out/Omnivoir.app"
-echo "$out/Omnivoir.app  $version, $(xcrun lipo -archs "$inside/MacOS/KGReader")"
-echo "Try it: \"$out/Omnivoir.app/Contents/MacOS/KGReader\" --self-check"
+echo "$out/Omnivoir.app  $version, $(xcrun lipo -archs "$inside/MacOS/Omnivoir")"
+echo "Try it: \"$out/Omnivoir.app/Contents/MacOS/Omnivoir\" --self-check"

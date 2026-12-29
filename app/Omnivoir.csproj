@@ -11,7 +11,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>KgReader</RootNamespace>
-    <AssemblyName>KGReader</AssemblyName>
+    <AssemblyName>Omnivoir</AssemblyName>
     <AssemblyTitle>Omnivoir</AssemblyTitle>
     <Product>Omnivoir</Product>
     <ApplicationIcon>icon.ico</ApplicationIcon>

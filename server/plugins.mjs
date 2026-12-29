@@ -26,7 +26,7 @@ export const dataOf = id => path.join(config.dataDir, 'plugins', id);
 function manifest(folder) {
   let m; try { m = JSON.parse(fs.readFileSync(path.join(folder, MANIFEST), 'utf8').slice(0, 65536)); } catch { throw lost('這個資料夾裡沒有插件。'); }
   if (!ID.test(m?.id) || !clip(m.name, 40).trim() || !/^[\w.+-]{1,30}$/.test(m.version) || typeof m.main !== 'string' || !Array.isArray(m.gives)) throw lost('這個插件的說明檔不完整。');
-  if (m.api !== API) throw lost(m.api > API ? '這個插件要比較新的 KG Reader。' : '這個插件太舊，這一版 KG Reader 不能用。');
+  if (m.api !== API) throw lost(m.api > API ? '這個插件要比較新的 Omnivoir。' : '這個插件太舊，這一版 Omnivoir 不能用。');
   const root = fs.realpathSync(folder); let main; try { main = fs.realpathSync(path.join(root, m.main)); } catch { } if (!main || !main.startsWith(root + path.sep)) throw lost('這個插件的說明檔不完整。');
   return { id: m.id, name: clip(m.name, 40).trim(), version: m.version, gives: GIVES.filter(g => m.gives.includes(g)), about: inTongue(m.about, 300), sends: inTongue(m.sends, 400), root, main };
 }
@@ -70,7 +70,7 @@ function up(id) {
     out += d; if (out.length > LIMIT.line) return me.fail('too much on one line', `${it.name} 給的資料太多。`);
     for (let i; (i = out.indexOf('\n')) >= 0;) { const line = out.slice(0, i); out = out.slice(i + 1); let m; try { m = JSON.parse(line); } catch { continue; } if (m && typeof m === 'object') took(me, m); }
   });
-  me.ready = put(me, 'start', { data, reader: config.version }, { ms: LIMIT.start }).then(r => { if (r?.api !== API) { me.fail('speaks ' + r?.api, `${it.name} 和這一版 KG Reader 不合。`); throw lost(me.failed); } });
+  me.ready = put(me, 'start', { data, reader: config.version }, { ms: LIMIT.start }).then(r => { if (r?.api !== API) { me.fail('speaks ' + r?.api, `${it.name} 和這一版 Omnivoir 不合。`); throw lost(me.failed); } });
   me.ready.catch(() => { }); return me;
 }
 /** Ends one: its input closes, which it takes as the end. */

@@ -57,7 +57,7 @@ export class Acp {
   }
   /** Opens a conversation, a new one or an earlier one again; `rules` are added to what the agent is told. */
   async open({ cwd, resume, rules, mcpServers = [] }) {
-    await this.call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'kg-reader', title: 'KG Reader', version: '1' } });
+    await this.call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'kg-reader', title: 'Omnivoir', version: '1' } });
     const o = { cwd, mcpServers, ...(rules ? { _meta: { antigravity: { systemPrompt: { append: rules } } } } : {}) };
     const s = resume ? await this.call('session/resume', { sessionId: resume, ...o }) : await this.call('session/new', o); this.id = resume || s.sessionId; return s;
   }

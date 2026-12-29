@@ -1,14 +1,14 @@
 # <img src="docs/mark.svg" width="36" alt=""> Omnivoir
 
-**English** · [繁體中文](README.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [Guide](GUIDE.md) · [v1.2.1](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.1)
+**English** · [繁體中文](README.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [Guide](GUIDE.md) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
 
 **Read anything. Ask right here.** Open a paper, slide deck, image or design. Select a detail to discuss it with your AI assistant, or follow a figure back to the exact passage that explains it.
 
-[Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-setup.exe) · [Portable ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-windows-x64.zip) · [Mac · Apple silicon](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/Omnivoir-1.2.1-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.md#run-it-from-source) · [Checksums](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.1/SHA256SUMS.txt)
+[Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe) · [Portable ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-windows-x64.zip) · [Mac · Apple silicon](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.md#run-it-from-source) · [Checksums](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt)
 
 ![Start with a document or a question](docs/start-en.png)
 
-**Omnivoir 1.2.1** keeps update checks working after the GitHub repository rename. If 1.2.0 cannot check for updates, download 1.2.1 manually once. Open a file or start a conversation on the same home screen. Windows can restore your windows, tabs, reading positions and drafts when applying an update.
+**Omnivoir 1.2.2** renames the Windows app to Omnivoir.exe. On first launch it backs up and renames the old default profile. Close the previous version and [check the upgrade instructions](GUIDE.md) before switching. If 1.2.0 cannot check for updates, download this version manually.
 
 ## Try it with one figure
 
@@ -33,6 +33,6 @@ Reading, highlighting and local English and Traditional Chinese OCR work without
 
 **Settings → Updates** checks GitHub daily for stable releases. Automatic checks can be disabled. Background downloads are off by default.
 
-The Windows build is unsigned and the Mac build is not notarized. Back up your records before upgrading. To try a separate Windows copy, extract the portable ZIP and create an empty `data` folder next to `KGReader.exe` before launching.
+The Windows build is unsigned and the Mac build is not notarized. Back up your records before upgrading. To try a separate Windows copy, extract the portable ZIP and create an empty `data` folder next to `Omnivoir.exe` before launching.
 
 [Setup and data locations](GUIDE.md) · [Research tools in Chinese](TRY.zh-TW.md) · [Companion](COMPANION.md) · [Cross-platform checks](.github/workflows/reader.yml) · [MIT](LICENSE) · [Third-party notices](licenses/THIRD-PARTY.txt)

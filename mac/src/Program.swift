@@ -1,12 +1,22 @@
-// KG Reader as a Mac program: any number of windows, and the local server behind them.
-//   KGReader [file.pdf ...]    opens the reader, or these files (AppKit hands them to ReaderApp, as the Finder does)
-//   KGReader --self-check      no window: tries every part, one line each, and ends with 0 or 1
+// Omnivoir as a Mac program: any number of windows, and the local server behind them.
+//   Omnivoir [file.pdf ...]    opens the reader, or these files (AppKit hands them to ReaderApp, as the Finder does)
+//   Omnivoir --self-check      no window: tries every part, one line each, and ends with 0 or 1
 import AppKit
 
 @main
 enum Main {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--self-check") { SelfCheck.run() }
+        do { if Program.env("KGR_DATA_DIR") == nil { try Program.prepareProfile(Program.data) } }
+        catch {
+            if !Program.test {
+                let alert = NSAlert()
+                alert.messageText = "Omnivoir"
+                alert.informativeText = "無法搬移舊版閱讀紀錄。請關閉舊版、檢查磁碟空間和權限後重試。\nCould not move your reading records. Close the older version and check disk space and permissions, then retry."
+                alert.runModal()
+            }
+            exit(1)
+        }
         let app = NSApplication.shared, reader = ReaderApp(store: ReaderApp.disk())
         app.delegate = reader
         if Program.test { app.setActivationPolicy(.accessory) }
@@ -19,11 +29,25 @@ enum Program {
     static let home = Bundle.main.resourceURL ?? Bundle.main.bundleURL
     /// Questions, highlights and settings: in the user's own folder, where a new version of the program never touches them.
     static var data = env("KGR_DATA_DIR").map { URL(fileURLWithPath: $0, isDirectory: true) }
-        ?? URL.applicationSupportDirectory.appending(path: "KG Reader", directoryHint: .isDirectory)
+        ?? URL.applicationSupportDirectory.appending(path: "Omnivoir", directoryHint: .isDirectory)
     /// Tests only: windows stay outside the screen, and dialogs are answered from the environment.
     static let test = env("KGR_APP_TEST") == "1"
     /// More for the environment of the server; only the self-check needs it.
     static var extra: [String: String] = [:]
+
+    static func prepareProfile(_ data: URL) throws {
+        let parent = data.deletingLastPathComponent(), fm = FileManager.default
+        guard !fm.fileExists(atPath: data.path),
+              fm.fileExists(atPath: parent.appending(path: "KG Reader").path) else { return }
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: try Shell.node())
+        task.arguments = [home.appending(path: "server/profile.mjs").path, parent.path]
+        try task.run()
+        task.waitUntilExit()
+        guard task.terminationStatus == 0, fm.fileExists(atPath: data.path) else {
+            throw ServerError("Could not migrate the old profile")
+        }
+    }
 
     static func env(_ name: String) -> String? {
         guard let v = ProcessInfo.processInfo.environment[name], !v.isEmpty else { return nil }

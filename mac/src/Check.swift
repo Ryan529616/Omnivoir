@@ -1,4 +1,4 @@
-// KGReader --self-check: tries every part, shows nothing, prints one line each, and ends with 0 when all of them work, else with 1.
+// Omnivoir --self-check: tries every part, shows nothing, prints one line each, and ends with 0 when all of them work, else with 1.
 // The page needs the session of a user who is logged in at the screen. Over plain ssh those lines say "skip"; KGR_CHECK_PAGE=1 tries them all the same.
 import AppKit
 import WebKit
@@ -42,6 +42,21 @@ enum SelfCheck {
             return "\(folders.count) folders; in them: " + (there.isEmpty ? "none of claude, codex, agy" : there.joined(separator: ", "))
         }
         await check("Node.js") { try await aside { try Shell.node() } }
+        await check("profile upgrade") {
+            let fm = FileManager.default, old = room.appending(path: "KG Reader"), current = room.appending(path: "Omnivoir")
+            try fm.createDirectory(at: old, withIntermediateDirectories: true)
+            let sample = Data("reading history".utf8)
+            try sample.write(to: old.appending(path: "history"))
+            try Program.prepareProfile(current)
+            try Program.prepareProfile(current)
+            let copies = try fm.contentsOfDirectory(at: room, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("KG Reader.backup-") }
+            guard copies.count == 1, !fm.fileExists(atPath: old.path),
+                  try Data(contentsOf: current.appending(path: "history")) == sample,
+                  try Data(contentsOf: copies[0].appending(path: "data/history")) == sample else {
+                throw ServerError("profile upgrade failed")
+            }
+            return "migrated once, backup intact"
+        }
         await check("files") { try await files(room) }
         await check("server") { address = try await server.address(); return address }
         await check("server answers") {

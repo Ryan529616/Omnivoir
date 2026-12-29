@@ -1,8 +1,8 @@
 ; The installer for Windows, made by tools/pack.mjs from the same folder the zip holds. For one user, without administrator rights.
-;   ISCC /DVersion=0.2.0 /DSource="…\tmp\pack\KG Reader" /DOut="…\tmp\pack" app\setup.iss
-; Questions, highlights and settings are in %LOCALAPPDATA%\KG Reader, away from the program: an update never touches them, and removing the program asks first.
+;   ISCC /DVersion=0.2.0 /DSource="…\tmp\pack\Omnivoir" /DOut="…\tmp\pack" app\setup.iss
+; Questions, highlights and settings are in %LOCALAPPDATA%\Omnivoir, away from the program: an update never touches them, and removing the program asks first.
 ; Without a window: setup /VERYSILENT, and unins000.exe /VERYSILENT keeps them unless /DELETEDATA is given.
-; Tests give other values for these three, so that they never touch a KG Reader that is installed.
+; Tests give other values for these three, so that they never touch a Omnivoir that is installed.
 #ifndef Id
   #define Id "{6C1D0B0E-5A57-4C0B-9E0B-2F1B7F6C4A21}"
 #endif
@@ -35,14 +35,14 @@ DisableWelcomePage=yes
 DisableDirPage=auto
 DisableReadyPage=yes
 CloseApplications=no
-; KG Reader inherits this guard from the Setup that opens it, and could then not follow the folder link that Codex is installed behind.
+; Omnivoir inherits this guard from the Setup that opens it, and could then not follow the folder link that Codex is installed behind.
 RedirectionGuard=no
 UsePreviousTasks=yes
 WizardStyle=modern
 SetupIconFile=icon.ico
 WizardSmallImageFile=icon.png
 WizardImageFile=side.png
-UninstallDisplayIcon={app}\KGReader.exe
+UninstallDisplayIcon={app}\Omnivoir.exe
 UninstallDisplayName=Omnivoir
 OutputDir={#Out}
 OutputBaseFilename=Omnivoir-{#Version}-setup
@@ -79,7 +79,8 @@ Name: "desktop"; Description: "{cm:Desktop}"; Flags: unchecked
 Name: "{app}"; Flags: uninsalwaysuninstall
 
 [InstallDelete]
-; what an older version put here and this one may no longer have; only over a KG Reader that is there
+Type: files; Name: "{app}\KGReader.exe"; Check: Updating
+; what an older version put here and this one may no longer have; only over a Omnivoir that is there
 Type: filesandordirs; Name: "{app}\server"; Check: Updating
 Type: filesandordirs; Name: "{app}\web"; Check: Updating
 Type: filesandordirs; Name: "{app}\locales"; Check: Updating
@@ -88,19 +89,19 @@ Type: filesandordirs; Name: "{app}\licenses"; Check: Updating
 
 [Files]
 ; the program first: with it there, the folder is known as this program's own, also when the rest was cut off
-Source: "{#Source}\KGReader.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Source}\*"; Excludes: "\KGReader.exe"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#Source}\Omnivoir.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\*"; Excludes: "\Omnivoir.exe"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#Link}"; Filename: "{app}\KGReader.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\{#Link}"; Filename: "{app}\KGReader.exe"; WorkingDir: "{app}"; Tasks: desktop
+Name: "{autoprograms}\{#Link}"; Filename: "{app}\Omnivoir.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#Link}"; Filename: "{app}\Omnivoir.exe"; WorkingDir: "{app}"; Tasks: desktop
 
 [Run]
-Filename: "{app}\KGReader.exe"; Description: "{cm:Start}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\KGReader.exe"; Flags: nowait skipifnotsilent; Check: RelaunchUpdate
+Filename: "{app}\Omnivoir.exe"; Description: "{cm:Start}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Omnivoir.exe"; Flags: nowait skipifnotsilent; Check: RelaunchUpdate
 
 [UninstallRun]
-Filename: "{app}\KGReader.exe"; Parameters: "--forget"; Flags: runhidden waituntilterminated; RunOnceId: "forget"
+Filename: "{app}\Omnivoir.exe"; Parameters: "--forget"; Flags: runhidden waituntilterminated; RunOnceId: "forget"
 
 [Code]
 var Update: Boolean;
@@ -128,17 +129,19 @@ begin
   end;
 end;
 
-{ Asks the KG Reader in this folder to end, and waits until it has. }
+{ Asks the Omnivoir in this folder to end, and waits until it has. }
 function Quit(const Dir: String; Silent: Boolean): Boolean;
-var Exe: String; Code, I: Integer;
+var Exe, Legacy: String; Code, I: Integer;
 begin
-  Exe := Dir + '\KGReader.exe';
+  Exe := Dir + '\Omnivoir.exe';
+  Legacy := Dir + '\KGReader.exe';
   repeat
-    Result := Free(Exe) and Free(Dir + '\runtime\node.exe');
+    Result := Free(Exe) and Free(Legacy) and Free(Dir + '\runtime\node.exe');
     if not Result then begin
-      Exec(Exe, '--quit', Dir, SW_HIDE, ewWaitUntilTerminated, Code);
+      if not Free(Legacy) then Exec(Legacy, '--quit', Dir, SW_HIDE, ewWaitUntilTerminated, Code);
+      if not Free(Exe) then Exec(Exe, '--quit', Dir, SW_HIDE, ewWaitUntilTerminated, Code);
       for I := 1 to 75 do begin
-        Result := Free(Exe) and Free(Dir + '\runtime\node.exe');
+        Result := Free(Exe) and Free(Legacy) and Free(Dir + '\runtime\node.exe');
         if Result then break;
         Sleep(200);
       end;
@@ -151,7 +154,7 @@ function Strange(const Dir: String): Boolean;
 var F: TFindRec;
 begin
   Result := False;
-  if FileExists(Dir + '\KGReader.exe') or (CompareText(Dir, ExpandConstant('{autopf}\Omnivoir')) = 0) then exit;
+  if FileExists(Dir + '\Omnivoir.exe') or FileExists(Dir + '\KGReader.exe') or (CompareText(Dir, ExpandConstant('{autopf}\Omnivoir')) = 0) then exit;
   if FindFirst(Dir + '\*', F) then try
     repeat
       Result := (F.Name <> '.') and (F.Name <> '..');
@@ -180,7 +183,7 @@ begin
     Result := CustomMessage('Strange');
     exit;
   end;
-  Update := FileExists(ExpandConstant('{app}\KGReader.exe')) and DirExists(ExpandConstant('{app}\server'));
+  Update := (FileExists(ExpandConstant('{app}\Omnivoir.exe')) or FileExists(ExpandConstant('{app}\KGReader.exe'))) and DirExists(ExpandConstant('{app}\server'));
   if not Quit(ExpandConstant('{app}'), WizardSilent) then Result := CustomMessage('StillOpen');
 end;
 
@@ -198,7 +201,7 @@ begin
     an environment variable or an uninstall command line. }
   Data := '{#Out}\test-profile';
   #else
-  Data := ExpandConstant('{localappdata}\KG Reader');
+  Data := ExpandConstant('{localappdata}\Omnivoir');
   #endif
   if not DirExists(Data) then exit;
   if UninstallSilent then begin

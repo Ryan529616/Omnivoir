@@ -20,7 +20,7 @@ const lesson = /^lessons\/([a-z0-9][a-z0-9-]{1,60})\/(?:(?:base|fixed|stamp|pape
 const concept = /^concepts\/([a-z0-9][a-z0-9-]{1,60})\.json$/;
 const artifact = /^artifacts\/([a-f0-9]{32})\.json$/;
 const hash = b => createHash('sha256').update(b).digest('hex');
-const bad = () => { throw new InputError('Invalid or incomplete KG Reader transfer.'); };
+const bad = () => { throw new InputError('Invalid or incomplete Omnivoir transfer.'); };
 function allowed(name) {
   if (typeof name !== 'string' || name.length > 200 ||
       !(fixed.has(name) || doc.test(name) || chat.test(name) || concept.test(name) || artifact.test(name) || photo.test(name) || lesson.test(name)) ||

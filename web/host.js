@@ -51,7 +51,7 @@ class MacFile {
 if (mac) {
   /** A key from the menu bar. The page gets it as if it had been pressed outside every box. */
   const press = ({ key, code, meta }) => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code, metaKey: meta, bubbles: true, cancelable: true })); };
-  /** For `KGReader --self-check`: reads a small file, writes it back twice as long, and reads that. */
+  /** For `Omnivoir --self-check`: reads a small file, writes it back twice as long, and reads that. */
   const check = async m => {
     const h = new MacFile(m.handle), text = async () => (await h.getFile()).text(), was = await text(), w = await h.createWritable();
     await w.write(new TextEncoder().encode(was + was)); await w.close(); return was.length > 0 && await text() === was + was && structuredClone(h).path === h.path;
