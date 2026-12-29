@@ -19,6 +19,11 @@ export function setupDesk(o) {
   const root = $('desk'), log = $('dlog'), box = $('dq'), form = $('dask'), old = $('dold');
   const talks = new Map(); let now = null, past = [], all = false, follows = true, drawn = 0, later = 0;
   const me = { shown, open, anew: () => { show(null); box.focus({ preventScroll: true }); refresh(); }, fresh: composer, say, get busy() { return [...talks.values()].some(t => t.job); } };
+  me.snapshot=()=>now?.workspace && (box.value || evidence.pending) ? null : {id:now?.turns.length?now.id:undefined,draft:box.value};
+  me.restore=async state=>{
+    if(state.id)await open(state.id);
+    box.value=state.draft;composer();grow();
+  };
 
   const en=document.documentElement.lang.startsWith('en'), word=(zh,english)=>en?english:zh;
   const target=document.createElement('section');
@@ -70,7 +75,7 @@ export function setupDesk(o) {
       <p>${list.map((k, i) => `<button type="button" class="${i ? 'ln' : 'pri'}" data-les="${esc(l.id)}" data-kind="${k}">打開${EDS[k]}</button>`).join('')}</p></div></div>`;
   }
   const filesHtml = l => (l?.length ? `<p class="dfs">${l.map(f => (o.file ? `<button type="button" class="ln" data-file="${esc(f.path)}" title="${esc(f.path)}">${icon('doc')}<span>${esc(f.name)}</span></button>` : `<span class="tg" title="${esc(f.path)}">${esc(f.name)}</span>`)).join('')}</p>` : '');
-  const ends = { you: '已停止。做到這裡的都還在，要它接著做就說「繼續」。', closed: 'KG Reader 在它做完之前關掉了。要它接著做就說「繼續」。' };
+  const ends = { you: '已停止。做到這裡的都還在，要它接著做就說「繼續」。', closed: 'Omnivoir 在它做完之前關掉了。要它接著做就說「繼續」。' };
   const turnHtml = t => `<div class="u">${esc(t.question)}</div><div class="a" data-t="${esc(t.id)}">${didHtml(t)}<div class="md">${md(t.answer, () => '', true)}</div>${(t.lessons || []).map(lessonHtml).join('')}${filesHtml(t.files)}${t.stopped ? `<div class="er">${icon('warn')}<p>${t.stopped === 'failed' ? esc(t.error) : ends[t.stopped]}</p><button type="button" class="ln" data-go="${esc(t.id)}">${t.stopped === 'failed' ? '重試' : '繼續'}</button></div>` : ''}
     <p class="df">${t.answer ? `<button type="button" class="sq" data-copy aria-label="複製" title="複製">${icon('copy')}</button>` : ''}<span>${esc(t.stopped ? o.label(t.model) : modelName(t.model))}${t.ms ? `，${span(t.ms)}` : ''}</span></p></div>`;
   const jobHtml = j => `<div class="u">${esc(j.q)}</div><div class="a job"><div class="dst"></div><div class="md live"></div><div class="asks"></div><div class="dls"></div><p class="wait"><span>${esc(o.label(j.model))} <span class="stage"></span>… <span class="since" data-t0="${j.t0}">${span(Date.now() - j.t0)}</span></span></p></div>${j.wait.map(q => `<div class="u q">${esc(q)}</div>`).join('')}`;
@@ -80,6 +85,7 @@ export function setupDesk(o) {
   }
   function paint() {
     const t = now, on = !!t && !!(t.turns.length || t.job || t.err); root.classList.toggle('on', on); $('dhi').hidden = on; old.hidden = on; if (!on) old.innerHTML = pastHtml();
+    $('bTalk').hidden = !on;
     const seen = [...log.querySelectorAll('details.did')].map(d => d.open), y = log.scrollTop;
     log.innerHTML = on ? `<div class="din">${t.turns.map(turnHtml).join('')}${t.job ? jobHtml(t.job) : ''}${t.err ? `<div class="er" role="alert">${icon('warn')}<p>${esc(t.err)}</p><button type="button" class="ln" data-again>再接上</button></div>` : ''}</div>` : '';
     [...log.querySelectorAll('details.did')].forEach((d, i) => { if (seen[i]) d.open = true; }); fitTex(log); log.scrollTop = y; fill(); composer(); grow();
@@ -147,14 +153,14 @@ export function setupDesk(o) {
     if(j.teachingClosed){log.querySelector('[data-offer="'+CSS.escape(j.teachingClosed)+'"]')?.remove();return;}
     if (j.talk) return ended(t, j.talk); if (j.turn) { t.turns.push(j.turn); return told(t, j.turn); }
     if (!t.job) t.job = begin('', '', ''); hear(t.job, j); if (j.job) t.job.t0 = Date.parse(j.job.at); if (j.job || j.wait) t.job.wait = lined(t);
-    if (j.ask) { o.flag('要你允許'); if (!inView(t)) o.toast(`${o.who(t.job.model)} 要你允許才能繼續。`, '去看', () => goTo(t)); }
+    if (j.ask) { o.flag(); if (!inView(t)) o.toast(`${o.who(t.job.model)} 要你允許才能繼續。`, '去看', () => goTo(t)); }
     if (now !== t) return; if (j.job || j.wait) { const f = follows; paint(); if (f) log.scrollTop = 1e7; } else if (j.delta) { if (t.job.text.length === j.delta.length) fill(); else text(); } else { fill(); if (follows) log.scrollTop = 1e7; }
   }
   const inView = t => now === t && o.seen(), goTo = t => { o.home(); show(t); };
   /** An answer is there. Whoever reads something else meanwhile hears of it, and gets to the new lesson at once. */
   function told(t, turn) {
     const l = turn.lessons?.[0], good = !turn.stopped; if (turn.lessons?.length) o.made(); if (turn.stopped === 'you') return; const name = l?.title?.zh || l?.id;
-    o.flag(good ? (l ? `教材好了：${name}` : '答好了') : '沒有做完'); if (inView(t)||good&&l&&!l.errors&&o.reading?.(l.id)) return;
+    o.flag(); if (inView(t)||good&&l&&!l.errors&&o.reading?.(l.id)) return;
     if (good && l) o.toast(l.errors ? `「${name}」寫好了，還有 ${l.errors} 處沒通過檢查。` : `「${name}」寫好了。`, '打開', () => o.lesson(l.id, Object.keys(EDS).find(k => l.kinds[k] !== undefined) || 'base')); else o.toast(good ? '首頁的對話答好了。' : '首頁交代的事沒有做完。', '去看', () => goTo(t));
   }
   function ended(t, talk) {

@@ -1,5 +1,5 @@
-// The start page once there is something to go back to: lists on the left, one at a time, and on the right the conversation with the agent (desk.js).
-// Pressing a file shows it there in place of the conversation; pressing it again, or its button, opens it. Before the first file there is only the frame to drop one in (`.st` in index.html).
+// The center switches between the welcome content and lists. The same conversation
+// stays on the right until a file preview takes its place.
 import { esc } from './render.js';
 
 const $ = i => document.getElementById(i);
@@ -13,13 +13,13 @@ export function lessonPreview(name) {
   const series = prefix ? [prefix[1], prefix[2]].filter(Boolean).join(' ') : '';
   const title = prefix ? prefix[3] || parts[1] : parts[0];
   const sub = pair && (!prefix || prefix[3]) ? parts[1] : '';
-  const label = prefix?.[1] || 'KG Reader', issue = prefix?.[2] || '';
+  const label = prefix?.[1] || 'Omnivoir', issue = prefix?.[2] || '';
   // Keep one ink palette per series and vary the curve with the chapter.
   const palette = [...(prefix?.[1] || title)].reduce((n,c) => n + c.codePointAt(0), 0) % 5;
   const [light, middle, dark] = [
-    ['#a7d3ac','#35837c','#174957'], ['#b9b6ee','#726caa','#343366'],
+    ['#abc4fd','#466cc1','#193269'], ['#b9b6ee','#726caa','#343366'],
     ['#e6aba3','#b66163','#63394f'], ['#9fccef','#417eb9','#234471'],
-    ['#81cfc8','#247289','#173860']
+    ['#efc58d','#cb7c38','#42355b']
   ][palette];
   const bend = (parseInt(issue.replace(/^\D/, ''), 10) || 0) % 9 * 5;
   const lines = Array.from({ length: 22 }, (_, i) =>
@@ -31,7 +31,7 @@ export function lessonPreview(name) {
       <path d="M0 265C128 358 157 147 300 214V400H0Z" fill="${middle}"/>
       <path d="M0 258C100 178 180 419 300 265V400H0Z" fill="${dark}"/>
       <g stroke="${dark}" stroke-width=".95">${lines}</g>
-      <g stroke="#e0faf5" stroke-width=".9" transform="translate(0 69)">${lines}</g>
+      <g stroke="#e5edff" stroke-width=".9" transform="translate(0 69)">${lines}</g>
     </svg>
     <span class="hseries">${esc(label)}</span><b>${esc(issue)}</b>
   </span>`;
@@ -41,7 +41,7 @@ export function lessonPreview(name) {
 
 /** @param {[string,string][]} tabs  id of the section that holds a list, and its name; those that `has` was told about are shown */
 export function setupHome(tabs) {
-  const page = $('empty'), home = $('home'), list = $('hlist'), bar = $('htabs'), pre = $('pre'), show = $('show'), has = {}, looks = {};
+  const page = $('empty'), welcome = page.querySelector('.st'), list = $('hlist'), bar = $('htabs'), pre = $('pre'), show = $('show'), has = {}, looks = {};
   let tab = tabs[0][0], want = '', key = '', at = 0, seq = 0, press = null, html = '', held = '';
  
   const me = { has: tell, look: (id, fn) => { looks[id] = fn; }, to, fresh, show: r => choose(r), talk, anew, get shows() { return !pre.hidden; }, get tab() { return tab; }, get on() { return page.classList.contains('back'); } };
@@ -49,15 +49,18 @@ export function setupHome(tabs) {
 
   /** `what`: which lists there are, by id. A list that is not enough to leave the first page for has the value 0. */
   function tell(what) {
-    Object.assign(has, what); const back = Object.values(has).some(v => v), was = me.on; page.classList.toggle('back', back); home.hidden = !back; page.querySelector('.st').hidden = back;
-    if (back !== was) { // the same button, message and card, at their place in either page
-      const lead = page.querySelector('.lead'), st = page.querySelector('.st');
+    Object.assign(has, what); const back = Object.values(has).some(Boolean), was = me.on;
+    page.classList.toggle('back', back); list.hidden = !back; welcome.hidden = back;
+    if (back !== was) {
+      const lead = welcome.querySelector('.lead');
       if (back) $('hopen').prepend($('bOpen2'), $('emsg'));
-      else { lead.querySelector('.start-file').prepend($('bOpen2')); lead.querySelector('.formats').before($('emsg')); }
-      (back ? $('desk') : st).prepend($('ready')); }
+      else { talk(); lead.querySelector('.start-file').prepend($('bOpen2')); lead.querySelector('.formats').before($('emsg')); }
+      (back ? $('desk') : welcome).prepend($('ready'));
+    }
     const l = tabs.filter(([id]) => has[id] !== undefined && has[id] !== false); if (l.length) tab = (l.find(([id]) => id === want) || l.find(([id]) => has[id]) || l[0])[0]; // the lists arrive one after another
     const names = l.map(([id, t]) => `<button type="button" role="tab" data-h="${id}" aria-controls="${id}" aria-selected="${id === tab}">${esc(t)}</button>`).join(''); if (bar.innerHTML !== names) { const f = bar.contains(document.activeElement); bar.innerHTML = names; if (f) bar.querySelector('[aria-selected=true]').focus(); }
     bar.hidden = l.length < 2; for (const [id] of tabs) $(id).hidden = !(back && id === tab && has[id] !== undefined && has[id] !== false); fresh();
+    me.changed?.(tab, back);
   }
   function to(id) { want = id; if (has[id] === undefined || has[id] === false || id === tab) return; talk(); at = 0; list.scrollTop = 0; tell({}); me.turned?.(id); }
   /** The start page is opened again, with the conversation; only what several lessons say about one thing stays, to go on from. The lists stay where they were, the recent files start from the top. */

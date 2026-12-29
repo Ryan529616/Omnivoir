@@ -29,7 +29,7 @@ static class Setup
         {
             if (!value) { File.Delete(StartupLink); return; }
             var link = Shortcut();
-            link.TargetPath = Exe; link.Arguments = "--tray"; link.WorkingDirectory = Path.GetDirectoryName(Exe); link.IconLocation = Exe + ",0"; link.Description = "KG Reader"; link.Save();
+            link.TargetPath = Exe; link.Arguments = "--tray"; link.WorkingDirectory = Path.GetDirectoryName(Exe); link.IconLocation = Exe + ",0"; link.Description = "Omnivoir"; link.Save();
         }
     }
 
@@ -42,7 +42,7 @@ static class Setup
             if (value)
             {
                 using (var k = Registry.CurrentUser.CreateSubKey($@"{Classes}\{Id}")) k.SetValue(null, "PDF");
-                using (var k = Registry.CurrentUser.CreateSubKey($@"{Classes}\{Id}\shell\open")) k.SetValue("FriendlyAppName", "KG Reader");
+                using (var k = Registry.CurrentUser.CreateSubKey($@"{Classes}\{Id}\shell\open")) k.SetValue("FriendlyAppName", "Omnivoir");
                 using (var k = Registry.CurrentUser.CreateSubKey($@"{Classes}\{Id}\shell\open\command")) k.SetValue(null, Command);
                 foreach (var t in Types) { using var k = Registry.CurrentUser.CreateSubKey($@"{Classes}\{t}\OpenWithProgids"); k.SetValue(Id, "", RegistryValueKind.String); }
             }

@@ -12,6 +12,7 @@ namespace KgReader;
 
 static class Program
 {
+    internal static Action? AfterExit;
     /// <summary>The project folder: the one that holds server\server.mjs.</summary>
     internal static readonly string Home = FindHome();
     /// <summary>Questions, highlights and settings: in the user's own folder, where a new version of the program never touches them, or in `data` next to the program when there is one. server/config.mjs has the same rule.</summary>
@@ -69,8 +70,15 @@ static class Program
             stop.Cancel();
             return 0;
         }
-        catch (Exception e) { Log("failed: " + e); MessageBox.Show(Words.T("KG Reader 打不開。\n細節在 ", "KG Reader could not start.\nDetails are in ") + Path.Combine(Data, "app.log"), "KG Reader"); return 1; }
-        finally { mutex.ReleaseMutex(); }
+        catch (Exception e) { Log("failed: " + e); MessageBox.Show(Words.T("Omnivoir 打不開。\n細節在 ", "Omnivoir could not start.\nDetails are in ") + Path.Combine(Data, "app.log"), "Omnivoir"); return 1; }
+        finally {
+            mutex.ReleaseMutex();
+            try { AfterExit?.Invoke(); }
+            catch (Exception e) {
+                Log("relaunch: "+e.Message);
+                if(!Test) MessageBox.Show(Words.T("更新未完成，請重新開啟 Omnivoir。","Update did not finish. Reopen Omnivoir."),"Omnivoir");
+            }
+        }
     }
 
     /// <summary>Hands the request to the KG Reader that is already running, and lets it come to the front.</summary>

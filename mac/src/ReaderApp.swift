@@ -17,7 +17,7 @@ final class ReaderApp: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         server.back = { [weak self] address in for w in self?.windows ?? [] { w.go(address) } }
         server.gone = { [weak self] text in for w in self?.windows ?? [] { w.say(text) } }
         server.waiting = { [weak self] in
-            let other = T("另一個 KG Reader 還開著，可能在終端機的視窗裡。\n把它關掉，這裡會自動接上。", "Another KG Reader is still open, maybe in a Terminal window.\nClose it, and this window goes on by itself.")
+            let other = T("另一個 Omnivoir 還開著，可能在終端機的視窗裡。\n把它關掉，這裡會自動接上。", "Another Omnivoir is still open, maybe in a Terminal window.\nClose it, and this window goes on by itself.")
             for w in self?.windows ?? [] { w.say(other) }
         }
     }

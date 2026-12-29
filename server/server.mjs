@@ -1,4 +1,4 @@
-// KG Reader v0 local server. Binds 127.0.0.1 only. Because it can start `claude`, every /api call must carry
+// Omnivoir v0 local server. Binds 127.0.0.1 only. Because it can start `claude`, every /api call must carry
 // the token created at this start, and requests from other hosts or origins are refused.
 import http from 'http';
 import fs from 'fs';
@@ -6,6 +6,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { spawn } from 'child_process';
 import { config, ROOT } from './config.mjs';
+import { updateService, webRevision } from './updates.mjs';
 import { settings, change, defaults, ANSWERS, PENS } from './settings.mjs';
 import { relevel } from './agent/live.mjs';
 import { teachingTurn, canPresent, present, respond } from './teaching.mjs';
@@ -182,6 +183,11 @@ const publicChat = ({ session, ...c }) => c;
 const CODE = () => [...fs.readdirSync(config.codeDir, { recursive: true }).filter(f => f.endsWith('.mjs')).map(f => path.join(config.codeDir, f)), path.join(ROOT, 'web/lesson-core.js'), path.join(ROOT, 'web/expr.js'), path.join(ROOT, 'web/desk-job.js')];
 const born = Date.now(), print = f => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex'), began = new Map(CODE().map(f => [f, print(f)]));
 const outdated = () => { try { return CODE().some(f => fs.statSync(f).mtimeMs > born && began.get(f) !== print(f)); } catch { return false; } };
+const revision=webRevision(ROOT);
+const updateHost=config.app && ['installed','desktop'].includes(process.env.KGR_UPDATE_HOST);
+const updates=updateService({dataDir:config.dataDir,version:config.version,
+  installed:updateHost && process.env.KGR_UPDATE_HOST==='installed',
+  offline:config.test || !!process.env.KGR_NO_REAL || process.env.KGR_APP_TEST==='1' || process.env.KGR_NO_UPDATES==='1'});
 
 /** A lesson as it is now, and the version that says so. */
 const lessonNow = async id => { const ver = lessons.version(id); return { ...await lessons.load(id), ver }; };
@@ -281,7 +287,8 @@ const api = {
   },
 
   'POST /api/window': async b => { agent.openFor(b.what); return { ok: true }; },
-  'GET /api/fresh': async () => ({ outdated: outdated() }),
+  'GET /api/fresh': async () => ({ outdated: outdated(),revision:revision(),updates:updates.status() }),
+  'POST /api/updates': b => updates.command(b),
 
   'POST /api/doc': async (b, res, visit) => {
     const rec = store.getDoc(b.sha256), mem = store.remembered(visit, b.sha256), all = b.lesson ? lessons.records(b.lesson) : [{ sha: b.sha256 }];
@@ -435,7 +442,7 @@ const api = {
     return inLines(res, async (tell, signal) => {
       const useOpen = !b.isolated && mode === 'normal' && b.quick !== true; if (replace) agent.restart(b.chatId);
       const r = await agent.chat({ isolated:!!b.isolated, edition: !b.isolated && ed && { now: ed, first: homeEd, names: lessons.EDITIONS }, name: b.isolated ? 'Document' : clip(b.doc.name, 260), total: +b.doc.pages || 1, about: !b.isolated && b.doc.kind === 'lesson' ? lessons.about(b.doc.lesson, useOpen) : '', pages, omitted, images, page, quote, question, history, kg, model: b.model, quick: b.quick === true, hush: b.isolated || mode === 'private', signal, onDelta: s => tell({ delta: s }),
-        open: useOpen ? { ...openWith(tell), key: b.chatId, resume: session?.id, seen: session || { pages: [], images: [], turns: 0 }, name: say(`KG Reader：${clip(b.doc.name, 80)}`) } : null });
+        open: useOpen ? { ...openWith(tell), key: b.chatId, resume: session?.id, seen: session || { pages: [], images: [], turns: 0 }, name: say(`Omnivoir：${clip(b.doc.name, 80)}`) } : null });
       const turn = { id: store.newId(), at: new Date().toISOString(), question, ...(quote ? { quote } : {}), ...(look.length ? { look } : {}), page, ...(ed && { ed }), mode, ...(b.quick === true && { quick: true }), answer: r.answer, ms: r.ms, model: r.model, ...(r.steps?.length ? { steps: r.steps } : {}),
         sent: { text: pages.map(p => p.n), images: images.map(i => i.page), added: r.sent, omitted, ...(quote?.discussion&&{followUps:history.length}), ...(kg.length ? { kg: kg.map(({ title, status, rid }) => ({ title, status, rid })) } : {}) } };
       const saved = store.addChatTurn({ doc: home === b.doc.sha256 ? b.doc : { sha256: home, kind: 'lesson' }, chatId: b.chatId, turn, mode, session: r.session && { vendor, ...r.session }, replace, visit, keep: mode === 'normal' || settings().keepPrivate });
@@ -517,7 +524,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/') {
       choose(config.language || settings().ui, req.headers['accept-language']);
-      return send(res, 200, inLanguage('web/index.html', fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8')).replace('%LANG%', language() === 'zh' ? 'zh-Hant' : language()).replace('%TOKEN%', TOKEN).replace('%SETTINGS%', () => attr(JSON.stringify({ settings: settings(), defaults: defaults(), has: { own: !!config.own, glasses: config.glasses, mac: MAC, linux: process.platform === 'linux' && !MAC, notes: config.notes.name, maker: !!config.maker, talk: hasRecognizer(), lessons: !!config.maker || lessons.list().length > 0, answers: ANSWERS, languages: LANGUAGES, version: config.version } }))), TYPES['.html'], { 'Content-Security-Policy': CSP });
+      return send(res, 200, inLanguage('web/index.html', fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8')).replace('%LANG%', language() === 'zh' ? 'zh-Hant' : language()).replace('%TOKEN%', TOKEN).replace('%SETTINGS%', () => attr(JSON.stringify({ settings: settings(), defaults: defaults(), has: { own: !!config.own, glasses: config.glasses, mac: MAC, linux: process.platform === 'linux' && !MAC, notes: config.notes.name, maker: !!config.maker, talk: hasRecognizer(), lessons: !!config.maker || lessons.list().length > 0, answers: ANSWERS, languages: LANGUAGES, version: config.version, revision: revision(true), updateHost } }))), TYPES['.html'], { 'Content-Security-Policy': CSP });
     }
     const sim = url.pathname.match(/^\/sim\/([a-z0-9-]{2,61})\/([\w-]+\.html)$/);
     if (sim) return send(res, 200, simPage(lessons.file(sim[1], 'sim', sim[2]).toString('utf8'), url.searchParams.get('lang')), TYPES['.html'], { 'Content-Security-Policy': SIM_CSP, 'X-Frame-Options': 'SAMEORIGIN' });
@@ -551,7 +558,7 @@ async function listen() {
     const err = await new Promise(ok => { const f = e => ok(e); server.once('error', f); server.listen(port, config.host, () => { server.off('error', f); ok(null); }); });
     if (!err) return true;
     if (err.code !== 'EADDRINUSE' && err.code !== 'EACCES') throw err;
-    if (await isOurs(port)) { const u = `http://127.0.0.1:${port}/`; console.log(config.app ? 'KGR_BUSY ' + u : say(`KG Reader 已經在執行：${u}`)); openBrowser(u); return false; }
+    if (await isOurs(port)) { const u = `http://127.0.0.1:${port}/`; console.log(config.app ? 'KGR_BUSY ' + u : say(`Omnivoir 已經在執行：${u}`)); openBrowser(u); return false; }
   }
   throw new Error(`${config.port} 到 ${config.port + config.portTries - 1} 的埠都被占用。`);
 }
@@ -559,7 +566,7 @@ choose(config.language || settings().ui, Intl.DateTimeFormat().resolvedOptions()
 listen().then(ok => {
   if (!ok) return;
   const u = `http://127.0.0.1:${port}/`;
-  console.log(config.app ? 'KGR_READY ' + u : say(`KG Reader 已啟動：${u}\n關掉這個視窗就會停止。`));
+  console.log(config.app ? 'KGR_READY ' + u : say(`Omnivoir 已啟動：${u}\n關掉這個視窗就會停止。`));
   notes.refresh(); backup.begin(); lab.begin(); openBrowser(u);
   if (config.app) { // the program's end closes this input; running questions are stopped first
     const end = () => { server.close(); server.closeAllConnections(); setTimeout(() => process.exit(0), 300); };

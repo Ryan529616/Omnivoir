@@ -14,16 +14,16 @@ extension ReaderApp {
             item(T("全部移到最前面", "Bring All to Front"), #selector(NSApplication.arrangeInFront(_:))),
         ])
         for i in [
-            menu("KG Reader", [
-                item(T("關於 KG Reader", "About KG Reader"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            menu("Omnivoir", [
+                item(T("關於 Omnivoir", "About Omnivoir"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
                 .separator(),
                 item(T("設定…", "Settings…"), #selector(settings), ",", own: true),
                 .separator(),
-                item(T("隱藏 KG Reader", "Hide KG Reader"), #selector(NSApplication.hide(_:)), "h"),
+                item(T("隱藏 Omnivoir", "Hide Omnivoir"), #selector(NSApplication.hide(_:)), "h"),
                 item(T("隱藏其他", "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
                 item(T("全部顯示", "Show All"), #selector(NSApplication.unhideAllApplications(_:))),
                 .separator(),
-                item(T("結束 KG Reader", "Quit KG Reader"), quit, "q"),
+                item(T("結束 Omnivoir", "Quit Omnivoir"), quit, "q"),
             ]),
             menu(T("檔案", "File"), [
                 item(T("新視窗", "New Window"), #selector(newWindow), "n", own: true),

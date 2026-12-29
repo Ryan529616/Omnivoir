@@ -27,7 +27,7 @@ sealed class Server : IDisposable
         if (Path.Combine(Program.Home, "runtime", "node.exe") is var ours && File.Exists(ours)) return ours;
         foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs")))
             try { var f = Path.Combine(dir.Trim('"'), "node.exe"); if (File.Exists(f)) return f; } catch (ArgumentException) { }
-        throw new ServerError(T("找不到 Node.js。請先安裝 Node.js 22.13 以上的版本，再重新打開。", "Node.js was not found. Install Node.js 22.13 or later, then open KG Reader again."));
+        throw new ServerError(T("找不到 Node.js。請先安裝 Node.js 22.13 以上的版本，再重新打開。", "Node.js was not found. Install Node.js 22.13 or later, then open Omnivoir again."));
     }
 
     /// <summary>Says so when files are missing. Opened inside the zip, the program stands alone, without even the loader of the browser part, so this comes before everything else.</summary>
@@ -56,6 +56,7 @@ sealed class Server : IDisposable
     {
         var info = new ProcessStartInfo(node) { WorkingDirectory = Program.Home, UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
         info.ArgumentList.Add(Path.Combine("server", "server.mjs")); info.Environment["KGR_APP"] = "1"; info.Environment["KGR_DATA_DIR"] = Program.Data;
+        info.Environment["KGR_UPDATE_HOST"]=UpdateInstaller.Installed ? "installed" : "desktop";
         info.Environment["KGR_DOCUMENTS"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments); // OneDrive may have moved it
         var ready = new TaskCompletionSource<(string?, string?, int)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var me = p = new Process { StartInfo = info, EnableRaisingEvents = true };

@@ -25,9 +25,9 @@ sealed class ReaderApp : ApplicationContext
         menu.Items.Add(atLogin);
         menu.Items.Add(new ToolStripSeparator());
         end = menu.Items.Add("", null, async (_, _) => await End());
-        void Name() { open.Text = T("打開 KG Reader", "Open KG Reader"); pick.Text = T("選檔…", "Open a file…"); fresh.Text = T("新視窗", "New window"); atLogin.Text = T("登入 Windows 時先待命", "Keep ready when I sign in to Windows"); end.Text = T("結束", "Quit"); }
+        void Name() { open.Text = T("打開 Omnivoir", "Open Omnivoir"); pick.Text = T("選檔…", "Open a file…"); fresh.Text = T("新視窗", "New window"); atLogin.Text = T("登入 Windows 時先待命", "Keep ready when I sign in to Windows"); end.Text = T("結束", "Quit"); }
         Name(); menu.Opening += (_, _) => { Name(); atLogin.Checked = Setup.AtLogin; };
-        tray = new NotifyIcon { Icon = Icon, Text = "KG Reader", ContextMenuStrip = menu, Visible = Program.Tray };
+        tray = new NotifyIcon { Icon = Icon, Text = "Omnivoir", ContextMenuStrip = menu, Visible = Program.Tray };
         tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) Show(); };
         Server.Back += a => On(() => { foreach (var w in windows.ToArray()) w.Go(a); });
         Server.Gone += m => On(() => { foreach (var w in windows.ToArray()) w.Say(m, true); });
@@ -35,10 +35,10 @@ sealed class ReaderApp : ApplicationContext
         On(() => { try { Setup.Follow(); } catch (Exception e) { Program.Log("setup: " + e); } });
     }
 
-    internal static string Other => T("另一個 KG Reader 還開著，可能是黑色視窗，或右下角的圖示。\n把它關掉，這裡會自動接上。", "Another KG Reader is still open: a black window, or an icon at the bottom right.\nClose it, and this window goes on by itself.");
+    internal static string Other => T("另一個 Omnivoir 還開著，可能是黑色視窗，或右下角的圖示。\n把它關掉，這裡會自動接上。", "Another Omnivoir is still open: a black window, or an icon at the bottom right.\nClose it, and this window goes on by itself.");
 
     void On(Action a) { if (!ending) ui.BeginInvoke(a); }
-    static void Try(Action a) { try { a(); } catch (Exception e) { Program.Log("setup: " + e); MessageBox.Show(T("沒有改成功：", "That could not be changed: ") + e.Message, "KG Reader"); } }
+    static void Try(Action a) { try { a(); } catch (Exception e) { Program.Log("setup: " + e); MessageBox.Show(T("沒有改成功：", "That could not be changed: ") + e.Message, "Omnivoir"); } }
 
     /// <summary>What the command line asked for; may come from another thread.</summary>
     internal void Do(string[] args) => ui.BeginInvoke(async () =>
@@ -52,7 +52,47 @@ sealed class ReaderApp : ApplicationContext
     void Show()
     {
         var w = windows.LastOrDefault();
-        if (w == null) Add(new ReaderWindow(this, null, true)); else w.Front();
+        if (w != null) { w.Front(); return; }
+        var restore=WindowSession.Take();
+        if (restore.Length==0) Add(new ReaderWindow(this,null,true));
+        else foreach(var saved in restore) Add(new ReaderWindow(this,null,false){Pending=saved});
+    }
+
+    bool applying;
+    internal async Task ApplyUpdate(ReaderWindow requester,string? action,bool restore,string? version)
+    {
+        if(applying || ending || action is not ("reload" or "restart" or "install"))return;
+        applying=true;
+        var all=windows.ToArray();
+        UpdateInstaller? installer=null;
+        try {
+            if(action=="install"){
+                installer=await UpdateInstaller.Verify(version);
+                if(installer==null){requester.UpdateFailed("verify");return;}
+                if(MessageBox.Show(requester,T("已核對 GitHub 發行檔的 SHA-256。這不是發行者數位簽章。結束所有視窗並安裝 Omnivoir ","Verified the GitHub asset SHA-256. This is not a publisher signature. Close all windows and install Omnivoir ")+version+"?", "Omnivoir",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK){requester.UpdateFailed("cancel");return;}
+            }
+            foreach(var w in all)if(!w.IsDisposed)w.Enabled=false;
+            var states=await Task.WhenAll(all.Select(w=>w.CaptureSession(restore)));
+            if(ending || all.Length!=windows.Count || all.Any(w=>!windows.Contains(w)) || states.Any(s=>s==null)){
+                requester.UpdateFailed("busy");return;
+            }
+            var blocked=states.Select(s=>s!.Session["blocked"]?.GetValue<string>()).FirstOrDefault(s=>s!=null);
+            if(blocked!=null){requester.UpdateFailed(blocked);return;}
+            if(action=="reload"){
+                for(int i=0;i<all.Length;i++)all[i].RefreshInterface(states[i]!);
+                return;
+            }
+            if(restore)WindowSession.Save(states!);
+            Program.AfterExit=installer!=null ? installer.Run : () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false})?.Dispose();
+            installer=null;
+            ending=true;tray.Visible=false;ExitThread();
+        }
+        catch(Exception e){Program.Log("update: "+e.GetType().Name);requester.UpdateFailed(action=="install"?"verify":"busy");}
+        finally{
+            installer?.Dispose();
+            foreach(var w in all)if(!w.IsDisposed)w.Enabled=true;
+            applying=false;
+        }
     }
 
     /// <summary>A file goes to the window that has it, to one with nothing open, or to a new one.</summary>
@@ -82,6 +122,7 @@ sealed class ReaderApp : ApplicationContext
     /// <summary>Every window gets to ask about its highlights first; one "stay" keeps the program running.</summary>
     internal async Task End()
     {
+        if(applying)return;
         foreach (var w in windows.ToArray()) if (!await w.MayGo(true)) return;
         ending = true; tray.Visible = false; ExitThread();
     }

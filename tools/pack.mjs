@@ -10,7 +10,7 @@ import path from 'path';
 import { spawn, spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), offline = args.includes('--offline'), out = path.resolve(args.find(a => !a.startsWith('--')) || path.join(ROOT, 'tmp/pack'));
-const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), NAME = 'KG Reader', dir = path.join(out, NAME), zip = path.join(out, `KG-Reader-${version}-windows-x64.zip`), setup = path.join(out, `KG-Reader-${version}-setup.exe`), sums = path.join(out, 'SHA256SUMS.txt');
+const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), NAME = 'Omnivoir', dir = path.join(out, NAME), zip = path.join(out, `Omnivoir-${version}-windows-x64.zip`), setup = path.join(out, `Omnivoir-${version}-setup.exe`), sums = path.join(out, 'SHA256SUMS.txt');
 if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('This has to run on 64-bit Windows, with a 64-bit Node.js.');
 const run = (cmd, a, opt) => { const r = spawnSync(cmd, a, { stdio: 'inherit', windowsHide: true, ...opt }); if (r.status !== 0) throw new Error(`${path.basename(cmd)} ended with ${r.status ?? r.error?.message}`); };
 const copy = (from, to, skip) => fs.cpSync(from, path.join(dir, to), { recursive: true, filter: f => !skip?.test(path.basename(f)) });

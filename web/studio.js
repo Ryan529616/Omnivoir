@@ -200,9 +200,15 @@ function library(){
  async function compare() {
    await docs.load();
    if(stale()||tab!=='compare')return;
-   items=docs.list().filter(x=>!x.lesson);
-   if(!selected.size && o.doc()?.kind==='pdf')selected.add(o.doc().sha256);
-   main(title(word('跨檔問答','Ask across files'),btn('addDocs',icon('plus')+word('加入 PDF','Add PDFs')))+`
+   const folder=ctx.folder;
+   items=docs.list(folder?.id).filter(x=>!x.lesson);
+   if(folder){
+     // Only files explicitly added via this dialog can extend the folder.
+     const added=ctx.extra||[];
+     for(const x of added)if(!items.some(i=>i.sha===x.sha))items.push(x);
+   }else if(!selected.size && o.doc()?.kind==='pdf')selected.add(o.doc().sha256);
+   const heading=word('跨檔問答','Ask across files')+(folder?' · '+esc(folder.name):'');
+   main(title(heading,btn('addDocs',icon('plus')+word('加入 PDF','Add PDFs')))+`
    <input type="file" id="lbFiles" accept="application/pdf,.pdf" multiple hidden>
    <div class="lb-docs">${arr(items,(x,i)=>`<label><input type="checkbox" data-doc="${i}" ${selected.has(x.sha)?'checked':''}>${esc(x.name)}</label>`)||
      empty(word('打開 PDF 或加入要比較的檔案。','Open a PDF or add papers for comparison.'))}</div>
@@ -634,6 +640,7 @@ switch(op){
      for(const f of el.files){
        if(!/\.pdf$/i.test(f.name))throw Error('PDF only');
        const x=await docs.attach(f);if(stale())return;o.remember(x.sha,f);selected.add(x.sha);
+       if(ctx.folder)(ctx.extra??=[]).push(x);
      }
      return compare();
    }

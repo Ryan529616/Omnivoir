@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin is a program of its own that KG Reader starts when it is needed. So far a plugin can give two things: a list of papers for the start page, and a small form for its settings. The reader draws both. A plugin has no code in the page.
+A plugin is a program of its own that Omnivoir starts when it is needed. So far a plugin can give two things: a list of papers for the start page, and a small form for its settings. The reader draws both. A plugin has no code in the page.
 
 ## Before you add one
 

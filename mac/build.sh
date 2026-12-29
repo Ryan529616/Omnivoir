@@ -1,5 +1,5 @@
 #!/bin/sh
-# Puts "KG Reader.app" together. Runs on a Mac with Xcode or only its command line tools (xcode-select --install), after `npm ci`.
+# Puts "Omnivoir.app" together. Runs on a Mac with Xcode or only its command line tools (xcode-select --install), after `npm ci`.
 #   sh mac/build.sh [folder for the result] [--node <file>]     default: mac/out
 #   --node   a Node.js to put inside, the one from nodejs.org; without it the program looks for the Node.js of the Mac
 # ARCHS=arm64      only for Apple silicon; both kinds of processor when left out
@@ -29,7 +29,7 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-app="$work/KG Reader.app"
+app="$work/Omnivoir.app"
 inside=$app/Contents
 res=$inside/Resources
 mkdir -p "$inside/MacOS" "$res"
@@ -109,7 +109,7 @@ xattr -cr "$app"
 codesign --force --sign "${SIGN:--}" "$app"
 codesign --verify --strict "$app"
 mkdir -p "$out"
-rm -rf "$out/KG Reader.app"
-ditto "$app" "$out/KG Reader.app"
-echo "$out/KG Reader.app  $version, $(xcrun lipo -archs "$inside/MacOS/KGReader")"
-echo "Try it: \"$out/KG Reader.app/Contents/MacOS/KGReader\" --self-check"
+rm -rf "$out/Omnivoir.app"
+ditto "$app" "$out/Omnivoir.app"
+echo "$out/Omnivoir.app  $version, $(xcrun lipo -archs "$inside/MacOS/KGReader")"
+echo "Try it: \"$out/Omnivoir.app/Contents/MacOS/KGReader\" --self-check"

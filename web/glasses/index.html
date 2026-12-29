@@ -1,14 +1,14 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http://127.0.0.1:18934 http://127.0.0.1:18936 http://127.0.0.1:18938; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
-<title>Glasses Studio · KG Reader</title><link rel="icon" href="../icon.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="live.css">
+<title>Glasses Studio · Omnivoir</title><link rel="icon" href="../icon.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="live.css">
 <link rel="stylesheet" href="../reading-kit.css"><link rel="stylesheet" href="../vendor/katex/katex.min.css">
-<header><b><svg width="35" height="22" viewBox="0 0 35 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6Q9 3 17 6Q25 3 34 6L32 15Q24 21 20 13L18 9H16L14 13Q10 21 3 15Z"/></svg>Glasses Studio</b><small>X3 PRO &nbsp; / &nbsp; 桌面模擬</small><a href="/" target="_blank" rel="noopener">KG Reader ↗</a>
+<header><b><svg width="35" height="22" viewBox="0 0 35 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 6Q9 3 17 6Q25 3 34 6L32 15Q24 21 20 13L18 9H16L14 13Q10 21 3 15Z"/></svg>Glasses Studio</b><small>X3 PRO &nbsp; / &nbsp; 桌面模擬</small><a href="/" target="_blank" rel="noopener">Omnivoir ↗</a>
 <button id="camera">開相機</button>
 <button id="library">影片書架</button><button id="sample">範例</button><button class="mint" id="choose">＋ 文件或影片</button><input hidden type="file" id="file" accept="application/pdf,image/png,image/jpeg,image/webp,video/*,.mov,.m4v,.mkv,.avi"></header>
 <main><section><nav><strong id="name">載入中</strong><button id="prev">‹</button><span id="count"></span><button id="next">›</button><button id="home">置中</button><button id="full">沉浸模式</button></nav>
 <div id="liveBar" hidden><small>● 預覽中 · 僅暫存 4 秒</small><button id="follow">追蹤這裡</button><button id="findAgain" hidden>找回上次位置</button><button id="previousFrame" disabled>回看約 2 秒前</button><button id="endLive">關閉 Esc</button></div>
 <div id="scene" tabindex="0"><div id="plane"><canvas id="paper"></canvas><div id="target"></div></div><canvas width="640" height="480" id="hud"></canvas><label id="mode">HEAD GAZE</label><span id="pose"></span><div id="tip"></div></div>
-<div id="strip" hidden><video controls id="video" muted playsinline></video><button id="grab">鎖定畫面</button><button id="resume">繼續播放</button></div><div id="job" hidden><span id="progress"></span><button id="read" hidden>讀重建書</button><a id="kgbook" target="_blank" rel="noopener" hidden>KG Reader ↗</a></div>
+<div id="strip" hidden><video controls id="video" muted playsinline></video><button id="grab">鎖定畫面</button><button id="resume">繼續播放</button></div><div id="job" hidden><span id="progress"></span><button id="read" hidden>讀重建書</button><a id="kgbook" target="_blank" rel="noopener" hidden>Omnivoir ↗</a></div>
 <footer><button id="lock" class="mint">鎖定目標 F</button>
 <button id="manual" title="在畫面上拖曳框選，Esc 取消">手動框選</button><button id="undoArea" hidden>復原選區</button><button id="minus">−</button><output id="scale"></output><button id="plus">＋</button><span>拖曳轉頭 · 滾輪縮放</span><button id="endSession" hidden>結束本次</button></footer>
 <div id="track">
@@ -27,7 +27,7 @@
 <div id="preview"><canvas id="crop"></canvas></div>
 <div id="context"></div><div id="answers" aria-live="polite">對準書頁，點一下鎖定。可以移動視角再追問同一處。</div>
 <div id="composer"><select id="model"></select><textarea id="q" rows="2" placeholder="這裡的 0.69 是怎麼來的？"></textarea><div class="row"><button id="mic">本機口述</button><button id="listen">朗讀</button>
-<button id="ask" class="mint">詢問 KG Reader ↗</button></div>
+<button id="ask" class="mint">詢問 Omnivoir ↗</button></div>
 <small>「稍後看」只存本機。提問會送裁圖與問題，一般問答還可能附頁面文字及筆記。依一般模式留存。本機口述只填入草稿。</small></div></div></aside></main>
 <dialog id="shelf"><nav><strong>影片書架</strong><button id="closeShelf">關閉</button></nav><p>提問過的畫面保存在此瀏覽器，請下載留存。影片只在本機處理，送出問題才會將選區交給模型。
 </p><div id="volumes"></div></dialog>

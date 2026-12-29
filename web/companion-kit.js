@@ -529,7 +529,7 @@ export function mountCompanion(root, o) {
         if (disposed) return;
         pending = data.type === REPLY ? readReply(data) : readCourse(data);
         paint();
-      } catch { o.toast(word('無法讀取這份教材或回傳檔。請選 KG Reader 的 JSON 檔（小於 12 MB）。', 'Choose a valid KG Reader JSON file under 12 MB.')); }
+      } catch { o.toast(word('無法讀取這份教材或回傳檔。請選 Omnivoir 的 JSON 檔（小於 12 MB）。', 'Choose a valid Omnivoir JSON file under 12 MB.')); }
     };
     if(tab==='mobile'||tab==='catalogue'){
       button(toolbar,word('回教材庫','Back to courses'),()=>{tab='edit';paint();},'ln');

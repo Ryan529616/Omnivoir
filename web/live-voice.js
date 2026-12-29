@@ -62,7 +62,7 @@ export function setupLiveVoice({local,word,excerpt,stop,activePage,tracks,select
     if (old.player) { old.player.pause(); old.player.srcObject=null; }
     mute.hidden=true; caption.replaceChildren(); state(label,false);message(reason,5000);
   }
-  const noMic = word('用不到麥克風。請在系統設定裡允許 KG Reader 使用麥克風，再試一次。','No access to the microphone. Allow it for KG Reader in the system settings and try again.');
+  const noMic = word('用不到麥克風。請在系統設定裡允許 Omnivoir 使用麥克風，再試一次。','No access to the microphone. Allow it for Omnivoir in the system settings and try again.');
   const cannot = word('即時語音連線失敗，請確認 Codex 版本和帳號支援。仍可逐輪練習。','Live voice failed. Check Codex and account support, or use turn-based practice.');
   const restart = word('請重開更新後的 Reader 以載入即時語音服務。','Restart the updated Reader to load voice support.');
   const closed = word('對話已結束，麥克風已釋放。','Call ended. Microphone released.');

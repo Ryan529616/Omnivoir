@@ -7,16 +7,16 @@
   #define Id "{6C1D0B0E-5A57-4C0B-9E0B-2F1B7F6C4A21}"
 #endif
 #ifndef Link
-  #define Link "KG Reader"
+  #define Link "Omnivoir"
 #endif
 #ifndef Packing
   #define Packing "lzma2/max"
 #endif
 [Setup]
 AppId={{#Id}
-AppName=KG Reader
+AppName=Omnivoir
 AppVersion={#Version}
-AppVerName=KG Reader {#Version}
+AppVerName=Omnivoir {#Version}
 AppPublisher=Ryan529616
 AppPublisherURL=https://github.com/Ryan529616/kg-reader
 AppSupportURL=https://github.com/Ryan529616/kg-reader/issues
@@ -25,7 +25,7 @@ VersionInfoVersion={#Copy(Version, 1, Pos("-", Version) - 1)}
 #else
 VersionInfoVersion={#Version}
 #endif
-DefaultDirName={autopf}\KG Reader
+DefaultDirName={autopf}\Omnivoir
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -43,9 +43,9 @@ SetupIconFile=icon.ico
 WizardSmallImageFile=icon.png
 WizardImageFile=side.png
 UninstallDisplayIcon={app}\KGReader.exe
-UninstallDisplayName=KG Reader
+UninstallDisplayName=Omnivoir
 OutputDir={#Out}
-OutputBaseFilename=KG-Reader-{#Version}-setup
+OutputBaseFilename=Omnivoir-{#Version}-setup
 Compression={#Packing}
 SolidCompression=yes
 LanguageDetectionMethod=uilanguage
@@ -58,12 +58,12 @@ Name: "zh"; MessagesFile: "compiler:Default.isl,setup-zh.isl"
 [CustomMessages]
 en.Desktop=Put an icon on the desktop
 zh.Desktop=在桌面放一個圖示
-en.Start=Open KG Reader
-zh.Start=打開 KG Reader
-en.StillOpen=KG Reader is still open. Right-click its icon at the bottom right of the screen, choose “Quit”, and then select Retry.
-zh.StillOpen=KG Reader 還開著。在螢幕右下角的圖示上按右鍵，選「結束」，再按「重試」。
-en.DeleteData=Also delete your questions, highlights and settings?%n%nThey are in %1.%n%nChoose No to keep them for the next time you install KG Reader. Your PDF files are never deleted.
-zh.DeleteData=問答、畫線和設定也要一起刪掉嗎？%n%n它們放在 %1。%n%n選「否」就留著，下次安裝 KG Reader 還在。你的 PDF 檔案不會被刪掉。
+en.Start=Open Omnivoir
+zh.Start=打開 Omnivoir
+en.StillOpen=Omnivoir is still open. Right-click its icon at the bottom right of the screen, choose “Quit”, and then select Retry.
+zh.StillOpen=Omnivoir 還開著。在螢幕右下角的圖示上按右鍵，選「結束」，再按「重試」。
+en.DeleteData=Also delete your questions, highlights and settings?%n%nThey are in %1.%n%nChoose No to keep them for the next time you install Omnivoir. Your PDF files are never deleted.
+zh.DeleteData=問答、畫線和設定也要一起刪掉嗎？%n%n它們放在 %1。%n%n選「否」就留著，下次安裝 Omnivoir 還在。你的 PDF 檔案不會被刪掉。
 
 en.Strange=There are other files in this folder. Choose an empty folder, or one that does not exist yet.
 zh.Strange=這個資料夾裡有別的檔案。請選空的資料夾，或還不存在的資料夾。
@@ -97,12 +97,18 @@ Name: "{autodesktop}\{#Link}"; Filename: "{app}\KGReader.exe"; WorkingDir: "{app
 
 [Run]
 Filename: "{app}\KGReader.exe"; Description: "{cm:Start}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\KGReader.exe"; Flags: nowait skipifnotsilent; Check: RelaunchUpdate
 
 [UninstallRun]
 Filename: "{app}\KGReader.exe"; Parameters: "--forget"; Flags: runhidden waituntilterminated; RunOnceId: "forget"
 
 [Code]
 var Update: Boolean;
+
+function RelaunchUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:OMNIVOIRUPDATE|0}') = '1';
+end;
 
 function Updating: Boolean;
 begin
@@ -145,7 +151,7 @@ function Strange(const Dir: String): Boolean;
 var F: TFindRec;
 begin
   Result := False;
-  if FileExists(Dir + '\KGReader.exe') or (CompareText(Dir, ExpandConstant('{autopf}\KG Reader')) = 0) then exit;
+  if FileExists(Dir + '\KGReader.exe') or (CompareText(Dir, ExpandConstant('{autopf}\Omnivoir')) = 0) then exit;
   if FindFirst(Dir + '\*', F) then try
     repeat
       Result := (F.Name <> '.') and (F.Name <> '..');

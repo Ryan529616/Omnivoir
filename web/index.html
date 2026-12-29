@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="kgr-token" content="%TOKEN%">
 <meta name="kgr-settings" content="%SETTINGS%">
-<title>首頁 — KG Reader</title>
+<title>Omnivoir</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/katex/katex.min.css"><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="lesson.css">
 <link rel="stylesheet" href="discovery.css">
@@ -20,6 +20,8 @@
 <link rel="stylesheet" href="reading-desk.css">
 <link rel="stylesheet" href="reader-shell.css">
 <link rel="stylesheet" href="artifacts.css">
+<link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="updates.css">
 <script src="theme.js"></script>
 </head><body>
 <svg hidden aria-hidden="true">
@@ -91,7 +93,7 @@
   <button id="bToc" class="sq" aria-label="目錄和畫線" title="目錄和畫線（T）" aria-expanded="false" hidden><svg class="ic"><use href="#i-toc"/></svg></button>
   <button id="bHome" class="sq" aria-label="首頁" title="首頁" aria-pressed="false" hidden><svg class="ic"><use href="#i-home"/></svg><span>回到閱讀</span></button>
   <button id="bOpen" title="打開另一個檔案" aria-haspopup="menu" hidden><svg class="ic"><use href="#i-open"/></svg>開檔</button><input id="file" type="file" accept=".epub,.html,.htm,.md,.markdown,.txt,.pdf,.pptx,.ppsx,.ppt,.pps,application/pdf,image/png,image/jpeg,image/webp" hidden>
-  <span id="mark"><img src="icon.svg" alt="" width="24" height="24">KG Reader</span>
+  <span id="mark"><img src="icon.svg" alt="" width="24" height="24">Omnivoir</span>
   <button id="where" type="button" popovertarget="fileInfo" hidden></button>
   <button type="button" id="noText" class="tg w" hidden>此頁沒有文字層</button>
  </div>
@@ -141,7 +143,9 @@
     <div class="opt"><select id="mdl" class="pick" aria-label="用哪個模型回答"></select><span class="dials"><label class="dial" title="思考強度：越高想得越久、越準，也用掉越多額度"><svg class="ic"><use href="#i-bulb"/></svg><select id="eff" class="pick" aria-label="思考強度"></select></label><label class="dial"><svg class="ic"><use href="#i-hand"/></svg><select id="perm" class="pick" aria-label="動手前要不要先問你"></select></label><button id="go" class="pri sq" type="submit"></button></span></div></div>
    </form>
  </aside>
- <section id="empty"><div class="st">
+ <section id="empty">
+ <div id="home">
+ <div class="st">
   <section id="ready" class="setup" hidden></section>
   <div class="dz">
    <div class="lead"><h1>開始閱讀</h1>
@@ -157,9 +161,8 @@
    <li><kbd>B</kbd><div><b>框選提問</b>按住並框出公式、圖表或電路。</div></li>
   </ul>
  </div>
- <div id="home" hidden>
-  <div id="hlist">
-   <div id="hopen"><button id="bTalk" class="ln"><svg class="ic"><use href="#i-new"/></svg>新對話</button></div>
+  <div id="hlist" hidden>
+   <div id="hopen"><button id="bTalk" class="ln" hidden><svg class="ic"><use href="#i-new"/></svg>新對話</button></div>
    <div id="htabs" class="tabs" role="tablist" aria-label="清單"></div>
    <section id="recent" role="tabpanel" aria-label="最近" hidden></section>
    <section id="wsp" role="tabpanel" aria-label="工作區" hidden><nav id="shelf" data-ws="" aria-label="工作區"></nav><div id="ws" hidden></div></section>

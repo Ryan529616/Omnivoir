@@ -20,7 +20,7 @@ useScope(currentScope())
 const {movies}=await import('./movie.js'),{archive}=await import('./books.js')
 const {api,stream,toBase64}=await import('../api.js'), {openFile,boxContext}=await import('../doc.js')
 const {prefs}=await import('../prefs.js'),{boxText}=await import('../render.js'),{md}=await import('../md.js')
-$('model').add(new Option('正在連線 KG Reader…',''))
+$('model').add(new Option('正在連線 Omnivoir…',''))
 let limits={pdf:300e6,image:40e6}
 api('status').then(s=>{
  limits=s.limits;$('model').replaceChildren()
@@ -416,7 +416,7 @@ async function ask(){
  const {id,rect}=anchor, d=doc, page=n, model=$('model').value
  const ctx=boxContext(text,rect),box={id,rect,page,noTextLayer:!text.has}
  const old=boxes.find(b=>b.id===id)
- $('tip').textContent='';$('answers').textContent='KG Reader 正在讀取框選內容…'
+ $('tip').textContent='';$('answers').textContent='Omnivoir 正在讀取框選內容…'
  $('ask').textContent='停止';ctl=new AbortController()
  try{
  const image=old?undefined:await toBase64((await pg.crop(rect)).blob)
@@ -434,7 +434,7 @@ async function ask(){
  record('answer')
  }
  })
- }catch(e){$('answers').textContent=e.message}finally{ctl=null;$('ask').textContent='詢問 KG Reader ↗'}
+ }catch(e){$('answers').textContent=e.message}finally{ctl=null;$('ask').textContent='詢問 Omnivoir ↗'}
 }
 const later=document.createElement('button');later.id='glassLater';later.textContent='稍後看';
 later.title='保存原始選區及問題到本機收件匣，不傳給 AI';

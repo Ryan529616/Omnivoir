@@ -131,7 +131,7 @@
 #rkStart button{color:var(--dim)}
 #rkStart button:hover{color:var(--acc)}
 #spec .sheet{padding:25px 28px;background:#fff;color:#16334b}
-#spec .sheet small{display:block;color:#007767;font:600 10px/1.4 var(--ui);letter-spacing:1.4px}
+#spec .sheet small{display:block;color:#345ba9;font:600 10px/1.4 var(--ui);letter-spacing:1.4px}
 #spec .sheet strong{display:block;font:600 19px/1.35 var(--book);margin:9px 0 14px}
 #spec .fr{padding:3px;margin-top:16px}
 #spec .fr img{display:block;width:100%}
@@ -208,32 +208,22 @@
 #app #rkOpen.combined .ic:last-child {width:14px;color:var(--dim)}
 #app:has(~#readerTools:popover-open) #rkOpen.combined {background:var(--soft);color:var(--acc)}
 #readerTools {
-  position:fixed;inset:auto 10px auto auto;margin:0;width:min(470px,100vw - 16px);
+  position:fixed;inset:auto;margin:0;width:min(348px,100vw - 16px);
   border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);
-  padding:13px;box-shadow:var(--lift);overflow:auto;overscroll-behavior:contain;
+  padding:7px;box-shadow:var(--lift);overflow:auto;overscroll-behavior:contain;
 }
-#readerTools:popover-open {display:grid;grid-template-columns:1fr 1fr;gap:12px 0}
-#readerTools section {display:flex;flex-direction:column;gap:2px}
-#readerTools section:first-child {padding-right:10px}
-#readerTools section+section {border-left:1px solid var(--rule);padding-left:10px}
-#readerTools h3 {font:600 13px/1.5 var(--ui);padding:4px 10px 8px;color:var(--dim)}
-#readerTools button {gap:10px;justify-content:flex-start;min-height:38px;padding:5px 10px;text-align:left;white-space:normal}
-#readerTools button span {display:inline}
-#readerTools button .ic {color:var(--dim)}
+#readerTools button {width:100%;height:auto;gap:12px;justify-content:flex-start;min-height:42px;padding:9px 12px;text-align:left;white-space:normal;border-radius:8px;font:500 14px/1.45 var(--ui)}
+#readerTools button span {display:block;min-width:0;flex:1}
+#readerTools button small {display:block;font:400 12px/1.45 var(--ui);color:var(--dim);margin-top:2px}
+#readerTools button .ic {color:var(--dim);width:18px;height:18px;flex:none}
+#readerTools button .ic:last-child {width:15px}
+#readerTools [data-group=reading],#readerTools .tools-back+button {margin-top:12px;position:relative}
+#readerTools [data-group=reading]::before,#readerTools .tools-back+button::before {content:"";position:absolute;top:-7px;inset-inline:10px;border-top:1px solid var(--rule)}
+#readerTools .tools-back {font-weight:600}
 #readerTools button:hover:not(:disabled),#readerTools button:hover:not(:disabled) .ic {color:var(--acc);background:var(--soft)}
-#readerTools>div {grid-column:1/-1;display:flex;justify-content:space-around;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:9px}
-#readerTools>div button {font-size:13px;color:var(--dim);gap:6px;min-height:32px}
 @media(max-width:1180px) {
   #app #rkOpen.combined {padding-inline:5px;gap:4px}
   #app>header:has(#mark[hidden]) #rkOpen.combined span:not(#rkCount) {display:none}
-}
-@media(max-width:500px) {
-  #readerTools {padding:9px}
-  #readerTools button {font-size:13px;padding:4px;gap:6px}
-  #readerTools h3 {padding-inline:4px}
-  #readerTools>div button .ic {display:none}
-  #readerTools section:first-child {padding-right:5px}
-  #readerTools section+section {padding-left:5px}
 }
 
 /* Documents and window controls share one line. Page actions have a separate

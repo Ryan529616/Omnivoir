@@ -6,7 +6,7 @@ const VISIT = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 const HEAD = { 'X-KGR-Token': TOKEN, 'X-KGR-Visit': VISIT }, JSON_HEAD = { ...HEAD, 'Content-Type': 'application/json' };
 export const leaving = () => fetch('/api/leave', { method: 'POST', keepalive: true, headers: JSON_HEAD, body: '{}' }).catch(() => { });
 addEventListener('pagehide', leaving);
-const OFFLINE = window.chrome?.webview || window.webkit?.messageHandlers?.kgr ? '閱讀器正在重新連線，請稍等再試一次。' : '連不到 KG Reader 的伺服器。請重新執行 start.cmd，再重新整理這一頁。';
+const OFFLINE = window.chrome?.webview || window.webkit?.messageHandlers?.kgr ? '閱讀器正在重新連線，請稍等再試一次。' : '連不到 Omnivoir 的伺服器。請重新執行 start.cmd，再重新整理這一頁。';
 
 export class ApiError extends Error { constructor(code, message) { super(message); this.code = code; } }
 

@@ -21,7 +21,7 @@ async function writeArchive(file,meta,limits,original){
  await put(dir,'source.json',JSON.stringify(info))
  const previous=await recent.find(sha)
  if(!previous?.handle)await recent.keep(sha,clean,pages,handle)
- if(!await recent.find(sha))throw Error('KG Reader 無法保存檔案控制代碼，請下載 PDF')
+ if(!await recent.find(sha))throw Error('Omnivoir 無法保存檔案控制代碼，請下載 PDF')
  return {...info,handle}
 }
 export async function volumes(){

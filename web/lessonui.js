@@ -45,7 +45,7 @@ export function setupLesson(o) {
   function reasons() {
     const m = $('whym'), d = doc(); if (!m.hidden) return close(); const { id, data, set } = d, name = NAMES[set.kind], bad = faults(d), late = missed(d), cx = context(data.base, data.eds[set.kind]), about = k => { const n = k.slice(2), x = d.fact(n), t = x?.zh || x?.tex ? fill(x.zh || x.tex, 'zh', cx) : `${{ v: '數值', g: '圖', f: '內容' }[k[0]]} ${n}`; return t.length > 80 ? t.slice(0, 80) + '…' : t; };
     const some = (l, f) => `<ul>${l.slice(0, 5).map(x => `<li>${esc(f(x))}</li>`).join('')}${l.length > 5 ? `<li>還有 ${l.length - 5} 個</li>` : ''}</ul>`;
-    m.innerHTML = (o.outdated() ? '<p class="fg">KG Reader 更新過了但還沒重開，這裡的檢查可能是舊的。先重開，橘點可能就會消失。</p>' : '')
+    m.innerHTML = (o.outdated() ? '<p class="fg">Omnivoir 更新過了但還沒重開，這裡的檢查可能是舊的。先重開，橘點可能就會消失。</p>' : '')
       + (bad.length ? `<h4>檢查找到 ${bad.length} 個地方要改</h4>${some(bad, e => (e.at ? `${e.at}：` : '') + e.text)}<button type="button" class="ln" data-w="fix">${icon('ask')}請 agent 修</button>` : '')
       + (late.length ? `<h4>底稿有 ${late.length} 處改動，${name}版還沒跟上</h4>${some(late, about)}<div class="acts"><button type="button" class="ln" data-w="catch">${icon('ask')}請 agent 更新</button><button type="button" class="ln" data-w="seen">這一版不用改</button></div>` : '');
     m.onclick = async e => {

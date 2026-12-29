@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the download for the Mac: KG-Reader-<version>-mac-arm64.dmg. It opens as a window with the program and the Applications folder to drag it into.
+# Makes the download for the Mac: Omnivoir-<version>-mac-arm64.dmg. It opens as a window with the program and the Applications folder to drag it into.
 #   sh mac/dmg.sh <node> [folder for the result]     default: mac/out     runs on a Mac, after `npm ci --ignore-scripts`
 # <node> goes into the program, so that nobody has to install one: bin/node of the macOS arm64 archive from nodejs.org.
 # Only for Apple silicon. Signed without a certificate, even when this Mac has one: the certificate would show the name and the address of its owner.
@@ -14,7 +14,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 SIGN=- ARCHS=arm64 sh "$root/mac/build.sh" "$work/made" --node "$node"
-app="$work/made/KG Reader.app"
+app="$work/made/Omnivoir.app"
 inside="$app/Contents"
 version=$(plutil -extract KGReaderVersion raw "$inside/Info.plist")
 if codesign -dvv "$app" 2>&1 | grep -q '^Authority='; then stop "It is signed with a certificate."; fi
@@ -26,12 +26,12 @@ grep -q "Node.js: .*Resources/runtime/node" "$work/check" || { cat "$work/check"
 
 # ---------- the disk image ----------
 mkdir "$work/disk"
-ditto "$app" "$work/disk/KG Reader.app"
+ditto "$app" "$work/disk/Omnivoir.app"
 ln -s /Applications "$work/disk/Applications"
 cp "$root/mac/first.txt" "$work/disk/先看這裡 Read me first.txt"
 mkdir -p "$out"
-dmg="$out/KG-Reader-$version-mac-arm64.dmg"
-hdiutil create -quiet -ov -volname "KG Reader $version" -srcfolder "$work/disk" -fs HFS+ -format ULMO "$dmg"
+dmg="$out/Omnivoir-$version-mac-arm64.dmg"
+hdiutil create -quiet -ov -volname "Omnivoir $version" -srcfolder "$work/disk" -fs HFS+ -format ULMO "$dmg"
 hdiutil verify -quiet "$dmg"
 echo "$dmg: $(du -h "$dmg" | cut -f 1), Node.js $("$node" --version)"
 shasum -a 256 "$dmg"

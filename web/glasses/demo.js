@@ -13,7 +13,7 @@ export function example(){
  s+=line(52,245,15,i?'Add the two propagation delays for a first estimate.':'At half the final voltage, the exponential term equals 0.5.')
  s+=line(52,218,15,i?'The second stage can have a different load.':'Taking the natural logarithm gives a factor of ln 2.')
  s+=line(52,141,11,'CHECK YOUR UNDERSTANDING','B',teal)+line(52,111,15,i?'What changes if the load on stage two doubles?':'Why does doubling C double the time to reach 50%?')
- s+=line(52,43,10,'KG Reader     /     GLASSES STUDIO')+line(465,43,10,'0'+(i+1))
+ s+=line(52,43,10,'Omnivoir     /     GLASSES STUDIO')+line(465,43,10,'0'+(i+1))
  return s})
  const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>',...['Times-Roman','Helvetica-Bold'].map(f=>'<< /Type /Font /Subtype /Type1 /BaseFont /'+f+' >>')]
  pages.forEach((s,i)=>objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 540 700] /Resources << /Font << /R 3 0 R /B 4 0 R >> >> /Contents '+(6+i*2)+' 0 R >>','<< /Length '+s.length+' >>\nstream\n'+s+'endstream'))

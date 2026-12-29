@@ -59,4 +59,4 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           ARCHS="$(uname -m)" sh mac/build.sh "$RUNNER_TEMP/reader" --node "$(command -v node)"
-          "$RUNNER_TEMP/reader/KG Reader.app/Contents/MacOS/KGReader" --self-check
+          "$RUNNER_TEMP/reader/Omnivoir.app/Contents/MacOS/KGReader" --self-check

@@ -4,7 +4,7 @@ import { trail } from './discovery-model.js';
 
 export function guideFile(p) {
   if (!trail.includes(p)) throw Error('Unknown guide.');
-  const ink='0.08 0.16 0.27', blue='0.08 0.30 0.68', teal='0.00 0.42 0.38', dim='0.31 0.39 0.51';
+  const ink='0.08 0.16 0.27', blue='0.08 0.30 0.68', accent='0.18 0.31 0.60', dim='0.31 0.39 0.51';
   const index=trail.indexOf(p)+1;
   let content='';
   const box=(x,y,w,h,c)=>{content+=`${c} rg ${x} ${y} ${w} ${h} re f\n`;};
@@ -19,8 +19,8 @@ export function guideFile(p) {
     }
     line(49,y,current,size,ink,bold);
   }
-  box(0,833,595,9,teal);
-  line(49,782,'KG Reader    /    ATTENTION SERIES',11,teal,true);
+  box(0,833,595,9,accent);
+  line(49,782,'Omnivoir    /    ATTENTION SERIES',11,accent,true);
   line(483,782,`0${index}   /   06`,11,dim,true);
   line(48,704,p.title,33,ink,true);
   line(49,667,`Reading guide    /    ${p.year}    /    arXiv ${p.ref}`,13,dim);
@@ -31,11 +31,11 @@ export function guideFile(p) {
   box(49,388,497,90,'0.93 0.96 0.99');
   blocks.forEach((s,i)=>{
     const x=65+167*i;
-    box(x,411,131,44,i===1?teal:blue);
+    box(x,411,131,44,i===1?accent:blue);
     line(x+65-s.length*3.5,429,s,13,'1 1 1',true);
     if(i<2)line(x+141,427,'>',17,blue,true);
   });
-  line(49,332,'QUESTION TO FOLLOW',11,teal,true);
+  line(49,332,'QUESTION TO FOLLOW',11,accent,true);
   wrap(p.ask,298,48,18,25,true);
   line(49,200,'IN THE PAPER',11,blue,true);
   line(49,174,`arxiv.org/abs/${p.ref}     /     ${p.where.replace('·','-')}`,13,dim);

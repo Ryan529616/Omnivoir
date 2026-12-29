@@ -21,7 +21,7 @@ export function setupPlugs(o) {
     <details data-o="${esc(p.id)}"><summary>它會送出什麼、放在哪裡</summary>${p.sends ? `<p class="lead2">${esc(p.sends)}</p>` : ''}<dl class="dirs"><dt>插件</dt><dd>${esc(p.folder)}</dd><dt>它存的資料</dt><dd>${esc(p.data)}</dd></dl><button type="button" class="ln" data-act="pl-off" data-id="${esc(p.id)}">移除</button></details></section>`;
   function html() {
     if (!list) { load(); return '<p class="lead2">讀取中…</p>'; }
-    return `<p class="lead2">插件是另外裝的程式，跟著 KG Reader 啟動和結束。它在你的電腦上執行，也能連網，所以只裝你信得過的。它只有在你按下按鈕時，才能用你選的模型。</p>${list.map(plugin).join('')}
+    return `<p class="lead2">插件是另外裝的程式，跟著 Omnivoir 啟動和結束。它在你的電腦上執行，也能連網，所以只裝你信得過的。它只有在你按下按鈕時，才能用你選的模型。</p>${list.map(plugin).join('')}
       ${o.row(list.length ? '再裝一個' : '裝一個插件', '選插件的資料夾，裡面有 kgr-plugin.json。', o.place('plf', '插件資料夾', '例如 D:\\Plugins\\papers', '', 'pl-add', '裝上'), 'wide')}`;
   }
   /** True when the button was one of these. */

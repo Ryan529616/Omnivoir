@@ -74,7 +74,7 @@ export function movies({limits,live,freeze,open,busy,warn}){
  function element(tag,label){const e=document.createElement(tag);e.textContent=label;div.append(e);return e}
  element('strong',book.name)
  element('button','模擬閱讀').onclick=()=>read(book)
- const a=element('a','KG Reader ↗');a.href='/?scan='+book.sha;a.target='_blank';a.rel='noopener'
+ const a=element('a','Omnivoir ↗');a.href='/?scan='+book.sha;a.target='_blank';a.rel='noopener'
  a.onclick=async e=>{e.preventDefault();await relink(book);goReader(a)}
  element('button','下載').onclick=async()=>download(await book.handle.getFile(),book.name)
  if(book.reference){

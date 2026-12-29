@@ -9,7 +9,7 @@ import { partsOff } from './layoutmenu.js';
 import { VENDOR, GOOGLE, state, step, press } from './ready.js';
 import { setupPlugs } from './plugset.js';
 
-const TABS = [['model', 'chip', '模型'], ['mode', 'tool', '模式與記憶'], ['answer', 'ask', '回答'], ['read', 'doc', '閱讀畫面'], ...(has.lessons ? [['lesson', 'book', '教材']] : []), ...(host ? [['app', 'win', '視窗與啟動']] : []), ['backup', 'cloud', '備份和同步'], ['plug', 'plug', '插件'], ['more', 'keys', '快捷鍵與資料']];
+const TABS = [['model', 'chip', '模型'], ['mode', 'tool', '模式與記憶'], ['answer', 'ask', '回答'], ['read', 'doc', '閱讀畫面'], ...(has.lessons ? [['lesson', 'book', '教材']] : []), ...(host ? [['app', 'win', '視窗與啟動']] : []), ['backup', 'cloud', '備份和同步'], ['plug', 'plug', '插件'], ['updates','down',document.documentElement.lang.startsWith('en')?'Updates':'軟體更新'], ['more', 'keys', '快捷鍵與資料']];
 const EFFORT = [['low', '低'], ['medium', '中'], ['high', '高'], ['xhigh', '很高'], ['max', '最高']];
 const KEYS = [['S', '選字工具列：問、解釋、翻譯、畫線'], ['H', '螢光筆：選字就畫上去'], ['B', '框選：拖一個框，按住 Shift 拖也可以'], ['P', '把上課拍的照片補進講義'], ['1  –  6', '螢光筆開著時換顏色'], ['Ctrl F', '在整份檔案裡找字，F3 找下一個'], ['T', '目錄和畫線清單'], ['Alt ←', '回到跳走前的位置'], ['Ctrl Z', '復原畫線或刪除'], ['Ctrl S', '把畫線存進 PDF，另存或覆寫'],
   ['←  →', '上一頁、下一頁'], ['PgUp  PgDn', '捲一個畫面，空白鍵也可以'], ['+  −', '放大、縮小，Ctrl 加滾輪也可以'], ['0', '符合頁寬'], ['Ctrl Enter', '送出問題'], ['Ctrl O', '選檔'], ...(host ? [['Ctrl N', '開新視窗，Ctrl 加點最近的檔案也可以'], ['Ctrl W', '關掉這個視窗'], [has.mac ? '⌃ ⌘ F' : 'F11', '全螢幕']] : []), ['Esc', '關掉目前開著的工具'], [',', '打開設定']];
@@ -55,7 +55,7 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
   /** The other computers and how things stand with them. */
   const others = () => {
     const l = bk.others.filter(c => !c.here), said = c => (c.sync ? `最後一次有新東西：${count(c.at, c.files)}。` : `${count(c.at, c.files)}。那一台還沒打開同步，所以它收不到這裡的更新。`), k = bk.looked;
-    return (l.map(c => row(esc(c.computer), said(c), '')).join('') || '<p class="lead2">還沒看到別台電腦。在另一台打開 KG Reader，這一頁選同一個雲端資料夾，再打開開關。</p>') + (k?.waiting ? `<p class="lead2">有 ${k.waiting} 份的內容還沒從雲端下載完，會自己再試。</p>` : '') + (k?.both?.length ? `<p class="lead2">${k.both.map(x => `「${esc(x)}」`).join('')}兩台都改過，教材不能合併，兩邊都沒有動。</p>` : '');
+    return (l.map(c => row(esc(c.computer), said(c), '')).join('') || '<p class="lead2">還沒看到別台電腦。在另一台打開 Omnivoir，這一頁選同一個雲端資料夾，再打開開關。</p>') + (k?.waiting ? `<p class="lead2">有 ${k.waiting} 份的內容還沒從雲端下載完，會自己再試。</p>` : '') + (k?.both?.length ? `<p class="lead2">${k.both.map(x => `「${esc(x)}」`).join('')}兩台都改過，教材不能合併，兩邊都沒有動。</p>` : '');
   };
   const WHY = { away: '找不到這個資料夾，雲端硬碟的程式可能沒開。打開之後會自己補上，這段時間的紀錄都還在這台電腦裡。', failed: '上次沒有複製完，可能是空間不夠或寫不進去。會自己再試。', bad: '有紀錄檔壞了或讀不到，這次先跳過，備份裡原本好的那一份沒有動。其他的都已備份。' };
   /** A place on the disk: typed, or picked in the system's own dialog. */
@@ -113,13 +113,13 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     lesson: () => `<h3 class="sec2">教材裡要有的內容</h3><p class="lead2">關掉的，新教材不會寫；已經寫好的會收起來，打開就回來。看教材時，頁首的「版面」選單也能換。</p>
       ${Object.entries(PARTS).map(([k, [name, help]]) => row(name, help + '。', `<input type="checkbox" role="switch" class="tog" data-part="${k}" aria-label="${name}"${prefs.lessonOff?.includes(k) ? '' : ' checked'}>`)).join('')}
       ${SAID.lesson}`,
-    app: () => `<p class="lead2">關掉視窗後，KG Reader 會留在系統匣，再打開比較快。要完全結束，在系統匣圖示上按右鍵選「結束」。</p>
+    app: () => `<p class="lead2">關掉視窗後，Omnivoir 會留在系統匣，再打開比較快。要完全結束，在系統匣圖示上按右鍵選「結束」。</p>
       ${row('打開時接著上次的檔案', '關掉就先到首頁。', sw('resume', '打開時接著上次的檔案'))}
       ${row('登入 Windows 時先待命', '只在系統匣放一個圖示，打開視窗時才會載入其他東西。', hsw('login', '登入 Windows 時先待命'))}
-      ${has.mac ? '' : row('PDF 的「開啟檔案」清單加入 KG Reader', '在檔案總管對 PDF 按右鍵就選得到。雙擊時用的程式不變。', hsw('openWith', 'PDF 的「開啟檔案」清單加入 KG Reader'))}`,
-    backup: (put = bk?.others?.filter(c => c.here || !bk.sync) || []) => (!bk ? '<p class="lead2">讀取中…</p>' : bk.old ? '<p class="lead2">重開 KG Reader 之後才能設定備份。</p>' : !bk.folder ? `<p class="lead2">選一個資料夾，問答、畫線${has.lessons ? '、設計成品、工作區和教材' : '、設計成品和工作區'}會自動複製一份過去。選雲端硬碟裡的資料夾，內容就會上傳到你的雲端帳號。</p>
+      ${has.mac ? '' : row('PDF 的「開啟檔案」清單加入 Omnivoir', '在檔案總管對 PDF 按右鍵就選得到。雙擊時用的程式不變。', hsw('openWith', 'PDF 的「開啟檔案」清單加入 Omnivoir'))}`,
+    backup: (put = bk?.others?.filter(c => c.here || !bk.sync) || []) => (!bk ? '<p class="lead2">讀取中…</p>' : bk.old ? '<p class="lead2">重開 Omnivoir 之後才能設定備份。</p>' : !bk.folder ? `<p class="lead2">選一個資料夾，問答、畫線${has.lessons ? '、設計成品、工作區和教材' : '、設計成品和工作區'}會自動複製一份過去。選雲端硬碟裡的資料夾，內容就會上傳到你的雲端帳號。</p>
       ${bk.clouds.map(c => row(c.includes('CloudDocs') ? 'iCloud 雲碟' : 'Google 雲端硬碟', esc(c), `<button type="button" class="ln" data-bk="${esc(c)}">開始備份</button>`)).join('') || row('Google 雲端硬碟', '沒找到。先打開它的電腦版，再按重新找。', '<button type="button" class="ln" data-act="bk-look">重新找</button>')}
-      ${row('別的資料夾', '', place('bkf', '別的資料夾', '例如 E:\\備份\\KG Reader', typed, 'bk-own', '開始備份'), 'wide')}`
+      ${row('別的資料夾', '', place('bkf', '別的資料夾', '例如 E:\\備份\\Omnivoir', typed, 'bk-own', '開始備份'), 'wide')}`
       : `${row('備份到', esc(bk.folder), '<button type="button" class="ln" data-act="bk-off">停止備份</button>')}
       ${row('最後一次有新東西', `${count(bk.at, bk.files)}。${bk.trouble ? `<span class="fg">${WHY[bk.trouble] || ''}${bk.skipped?.length ? `跳過的檔案：${esc(bk.skipped.join('、'))}${bk.bad > bk.skipped.length ? `，共 ${bk.bad} 個` : ''}。` : ''}</span>` : '有新的紀錄時會自動複製。'}`, '<button type="button" class="ln" data-act="bk-now">現在備份</button>')}
       ${row('包含研究圖譜','包含問題、筆記、檔名和論文節錄。開啟同步時，兩端都要勾選。關閉後原有備份仍保留。', `<input type="checkbox" role="switch" class="tog" data-graph-backup aria-label="包含研究圖譜"${bk.graph ? ' checked' : ''}>`)}
@@ -127,6 +127,7 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
       ${bk.sync ? others() : ''}
       ${put.length ? `<h3 class="sec2">找回</h3><p class="lead2">只補上這台電腦沒有的，已經有的不會動。</p>${put.map(c => row(esc(c.computer) + (c.here ? '，這台電腦' : ''), count(c.at, c.files), `<button type="button" class="ln" data-back="${esc(c.name)}">找回</button>`)).join('')}` : ''}`)
       + (bk && !bk.old ? '<p class="lead2 bkn">不會複製 PDF 和匿名的問答。想在雲端也有 PDF，或是兩台都要打得開，就把檔案放進雲端資料夾，再從那裡打開。</p>' : ''),
+    updates: () => '<div id="updateSettings"></div>',
     more: () =>
       `<table class="keys"><tbody>${KEYS.map(([k, t]) => `<tr><th scope="row">${k.split(/\s+/).map(x => `<kbd>${esc(x)}</kbd>`).join(' ')}</th><td>${t}</td></tr>`).join('')}</tbody></table>
       <dl class="dirs">${has.version ? `<dt>版本</dt><dd>${esc(has.version)}</dd>` : ''}${plans().folders ? `<dt>問答紀錄、裁切圖和這些設定</dt><dd>${esc(plans().folders.data)}</dd>${plans().notes ? `<dt>${SAID.folder}</dt><dd>${esc(plans().notes.folder)}${plans().notes.count ? `，${plans().notes.count} 則` : ''}</dd>` : ''}` : ''}</dl>
@@ -135,7 +136,7 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
 
   function paint() {
     if (tab === 'backup' && !bk) backup(''); const pane = q('.pb'), y = pane.scrollTop, open = [...dlg.querySelectorAll('details[open]')].map(d => d.dataset.o), at = document.activeElement?.dataset ?? {};
-    pane.innerHTML = body[tab](); for (const v of open) { const d = q(`details[data-o="${v}"]`); if (d) d.open = true; }
+    pane.innerHTML = body[tab](); if(tab==='updates')dlg.dispatchEvent(new Event('update-settings')); for (const v of open) { const d = q(`details[data-o="${v}"]`); if (d) d.open = true; }
     for (const b of dlg.querySelectorAll('[role=tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
     pane.scrollTop = y; fitTex(pane);
     if (at.m) q(`[data-m="${CSS.escape(at.m)}"]`)?.focus({ preventScroll: true });

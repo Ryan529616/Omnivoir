@@ -1,4 +1,4 @@
-KG Reader 1.1.0 — third-party notices
+Omnivoir 1.2.0 — third-party notices
 
 Reader's MIT license applies to Reader's original code and sampling example.
 The licenses below apply to the respective components. Paths are relative

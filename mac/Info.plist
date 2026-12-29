@@ -4,8 +4,8 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key><string>app.kgreader.mac</string>
-	<key>CFBundleName</key><string>KG Reader</string>
-	<key>CFBundleDisplayName</key><string>KG Reader</string>
+	<key>CFBundleName</key><string>Omnivoir</string>
+	<key>CFBundleDisplayName</key><string>Omnivoir</string>
 	<key>CFBundleExecutable</key><string>KGReader</string>
 	<key>CFBundleIconFile</key><string>KGReader</string>
 	<key>CFBundlePackageType</key><string>APPL</string>

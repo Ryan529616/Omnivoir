@@ -12,8 +12,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>KgReader</RootNamespace>
     <AssemblyName>KGReader</AssemblyName>
-    <AssemblyTitle>KG Reader</AssemblyTitle>
-    <Product>KG Reader</Product>
+    <AssemblyTitle>Omnivoir</AssemblyTitle>
+    <Product>Omnivoir</Product>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

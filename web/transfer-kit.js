@@ -10,7 +10,7 @@ const encode = s => new TextEncoder().encode(s);
 const decode = b => new TextDecoder('utf-8', { fatal: true }).decode(b);
 const hash = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(n => n.toString(16).padStart(2, '0')).join('');
 const json = v => new Blob([JSON.stringify(v)], { type: 'application/json' });
-const check = b => { if (!b) throw Error('Invalid or incomplete KG Reader transfer.'); };
+const check = b => { if (!b) throw Error('Invalid or incomplete Omnivoir transfer.'); };
 const dbName = /^local\/(?:library|positions)\.json$/;
 const originalName = /^originals\/([a-f0-9]{64})\/([^/]+)$/;
 const bookName = /^glasses\/([a-f0-9]{64})\/([^/]+)$/;

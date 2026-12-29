@@ -293,6 +293,7 @@ export function readingKit(o) {
    const res=await fetch('/samples/sampling-'+(english?'en':'zh')+'.pdf');
    if(!res.ok)throw Error('sample unavailable');
    const file=new File([await res.blob()],word('取樣與混疊.pdf','Sampling and aliasing.pdf'),{type:'application/pdf'});
+   file.sample=english?'en':'zh';
    close();await o.open(file);
   }catch{o.toast(word('範例 PDF 無法開啟，請檢查安裝檔。','The sample PDF could not be opened. Check the installation.'));}
   finally{sample.disabled=false;}

@@ -1,4 +1,4 @@
-# Reader Companion 1.0
+# Omnivoir Companion 1.0
 
 Run local searches from another app without opening the reader. This folder contains an MCP stdio server and a Python wrapper. Both use the Reader's JavaScript modules. They require Node.js 22.13 or later and no npm packages. The Windows build includes `runtime/node.exe`.
 

@@ -8,7 +8,8 @@ import { setupDiscovery } from './discovery.js';
 import { setupStudio } from './studio.js';
 import { guideFile } from './reading-guide.js';
 import { openFile, boxContext, relatedPages, choosePages, checkQuote, linesIn, strokeIn, lettersIn, tokens, DocError } from './doc.js';
-import { api, stream, ApiError, cropImage, blobOf, toBase64, leaving } from './api.js';
+import { api, calls, stream, ApiError, cropImage, blobOf, toBase64, leaving } from './api.js';
+import { setupUpdates } from './updates.js';
 import { host } from './host.js';
 import { md, plain } from './md.js';
 import { esc, icon, math, fitTex, onLetters, turnHtml, boxText, stepsHtml, didHtml, askHtml, aboutHtml, quoteHtml, keptHtml, names, modelName, toolNow, KIND, MODE, DEST } from './render.js';
@@ -36,6 +37,7 @@ import { stopListening } from './listening.js';
 import * as files from './recent.js';
 import * as pics from './pics.js';
 import { setupHome, lessonPreview } from './home.js';
+import { setupLanding, brand } from './landing.js';
 import { setupDesk } from './desk.js';
 import { nest, letters, offset, places as wordsIn, holds, unfold } from './threads.js';
 import { setupMap, MAPASK } from './mindmap.js';
@@ -79,12 +81,24 @@ function toast(m, action, fn) {
 const stale = prefs.claudeAsk === undefined, noNotes = prefs.peek === undefined; let outdated = stale, told = false;
 function restart() {
   outdated = true; $('old').hidden = told;
-  $('old').firstElementChild.textContent = `KG Reader 更新過了，重開才會生效。${host ? '在系統匣的 KG Reader 圖示上按右鍵選「結束」，再打開一次。' : '關掉正在跑的閱讀器（那個黑色視窗），再重新打開。'}`;
+  $('old').firstElementChild.textContent = `Omnivoir 更新過了，重開才會生效。${host ? '在系統匣的 Omnivoir 圖示上按右鍵選「結束」，再打開一次。' : '關掉正在跑的閱讀器（那個黑色視窗），再重新打開。'}`;
 }
-async function freshness() { if (outdated) return restart(); try { if ((await api('fresh')).outdated) { restart(); les.heads(); } } catch { /* asked again later */ } }
+let updates,restoring=false;
+async function freshness() {
+  if(stale)return restart();
+  try {
+    const state=await api('fresh');
+    if(state.outdated && !outdated){outdated=true;les.heads();}
+    if(state.outdated && !has.updateHost)restart();
+    updates?.local(state);
+  } catch { /* asked again later */ }
+}
 $('old').lastElementChild.onclick = () => { told = true; $('old').hidden = true; };
-/** Shown in the browser tab, or the title bar and the blinking taskbar button, while the reader is somewhere else. */
-function flag(m) { if (host ? !document.hasFocus() : document.hidden) { document.title = `● ${m}`; host?.tell({ do: 'flash' }); } }
+/** Signal background activity without putting document names in the window title. */
+function flag() {
+  if (host) { if (!document.hasFocus()) host.tell({ do: 'flash' }); }
+  else if (document.hidden) document.title = '● ' + brand;
+}
 // Lesson metadata separates the series and topic with a full-width bar.
 // Keep file names literal, including any bars or brackets they contain.
 function readingLabel(d) {
@@ -95,7 +109,6 @@ function readingLabel(d) {
   if (pair?.length === 2 && pair.every(part => part.trim())) return { series: pair[0].trim(), topic: pair[1].trim() };
   return { topic: full };
 }
-const title = () => { document.title = (doc && $('empty').hidden ? readingLabel(doc).topic : '首頁') + ' — KG Reader'; };
 function showLocation() {
   const home = !$('empty').hidden, back = $('bHome'), info = $('fileInfo');
   const { topic, series } = readingLabel(doc), where = $('where');
@@ -120,9 +133,9 @@ function showLocation() {
   back.setAttribute('aria-pressed', home);
   back.querySelector('use').setAttribute('href', home ? '#i-back' : '#i-home');
   back.title = back.ariaLabel = home ? `回到 ${topic}` : '首頁';
-  title();
 }
-addEventListener('visibilitychange', () => { if (!document.hidden) title(); }); addEventListener('focus', title); addEventListener('focus', () => freshness());
+if (!host) addEventListener('visibilitychange', () => { if (!document.hidden) document.title = brand; });
+addEventListener('focus', () => freshness());
 
 const WHO = { claude: 'Claude', codex: 'ChatGPT', gemini: 'Gemini' }, vendor = id => { const v = id.split(':')[0]; return WHO[v] ? v : 'claude'; }, who = (id = model) => WHO[vendor(id)];
 const label = id => plans.models.find(m => m.id === id)?.label || who(id);
@@ -229,7 +242,7 @@ async function closeLastDocument() {
   $('q').value = '';
   for (const id of ['pages','nav','side','bHome','bOpen','pager','zoom','bar','bAsk','bToc','bMap','bPic','bFind','bSel','bPen','bPop','noText']) $(id).hidden = true;
   try { sessionStorage.removeItem('kgr.open'); } catch {}
-  shown(); les.heads(); title(); resumeButton();
+  shown(); les.heads(); resumeButton();
   return true;
 }
 /** Something still needs this file: a question that is being answered, or one that waits behind it. */
@@ -418,7 +431,7 @@ function launchGlasses(studio){
   // A native popup opens the system browser, which has different OPFS and BroadcastChannel storage.
   const shell=document.createElement('dialog'),frame=document.createElement('iframe'),back=document.createElement('button');
   shell.id='studioFrame';frame.title='Glasses Studio';frame.src=url;
-  back.textContent='← KG Reader';back.type='button';back.onclick=()=>shell.close();
+  back.textContent='← Omnivoir';back.type='button';back.onclick=()=>shell.close();
   const receive=async e=>{
     if(e.origin!==location.origin||e.source!==frame.contentWindow||e.data?.type!=='return-to-reader')return;
     const {sha,n}=e.data;shell.close();
@@ -1107,7 +1120,7 @@ const hear = (t, my, d) => j => {
     fillJob(t);
   }
   if (j.ask) {
-    my.asks.push(j.ask); fillJob(t); flag('要你允許：' + d.name); const e = jobAt(t)?.querySelector('.perm');
+    my.asks.push(j.ask); fillJob(t); flag(); const e = jobAt(t)?.querySelector('.perm');
     if (e) e.scrollIntoView({ block: 'nearest' }); else toast(`${who(my.model)} 要你允許才能繼續。`, '去看', () => goTo(d, t));
   }
   if (j.asked) { my.asks = my.asks.filter(a => a.id !== j.asked); fillJob(t); }
@@ -1159,7 +1172,7 @@ async function run(t, item, extra, fn) {
   if (doc !== d && !working(d)) { held.delete(d.sha256); d.close(); }
   if (closing) setTimeout(() => { if (closing && !working1()) bye(); }, 400); // the window was closed meanwhile; the next question in the queue may have started
   if (!ok && !t.err) return; // stopped by the reader
-  flag((ok ? '答好了：' : '沒有答完：') + d.name);
+  flag();
   if (!here) toast(ok ? `${other}答好了。` : back ? `${other}沒有答完：${t.err} 文字放回那份文件的提問框了。` : `${other}沒有答完：${t.err}`, '去看', () => goTo(d, t));
 }
 /** Take over the server's copy of a box after it was saved there. */
@@ -1451,7 +1464,7 @@ $('att').onclick=e=>{
 function answered(saved, c = chat) { const x = rec.chats.find(v => v.id === saved.id) || c; if (x) { Object.assign(x, saved); if (!saved.unsaved) delete x.unsaved; } if (tab === 'paper') keepScroll(paper); }
 const dialogs = setupDialogs($('dlg'), { toast, saved: (b, box, turnId) => { if (!box.rect) return answered(box, b); put(b, box); if (cur === b) { keepScroll(panel); $('log').querySelector(`[data-t="${turnId}"] .sug`)?.scrollIntoView({ block: 'nearest' }); } } });
 // the start page: its lists, and what each of them shows on the right
-const LISTS = [['recent', '最近'], ['wsp', '工作區'], ['papers', '論文']];
+const LISTS = [['recent', '首頁'], ['wsp', '工作區'], ['papers', '論文'], ['collection', '我的收藏']];
 const knownPdfs=new Map();
 const readerContext = {
   model:()=>({id:model,name:label(model)}),limits:()=>limits,
@@ -1477,6 +1490,7 @@ const discovery=setupDiscovery({...readerContext,studio:(to,x)=>studio.open(to,x
 const studio=setupStudio({...readerContext,edition:id=>LS.get('ed',{})[id] || 'textbook',
   lessonSet:kind=>({kind,lang:LS.get('lang','zh'),notes:LS.get('notes',true),off:prefs.lessonOff}),
   discover:args=>discovery.open(args),changed:()=>discovery.sidebar.changed()});
+let landing;
 const hub = setupHome(LISTS); hub.look('wsp', r => shelves.look(r));
 hub.turned = id => {
   if (id === 'wsp') shelves.enter();
@@ -1500,7 +1514,7 @@ const desk = setupDesk({
     return {pages:doc.pages,discussionAvailable:!!leaf.querySelector('[data-exercise]'),
       practiceVisible:!!leaf.querySelector('[data-practice]')?.getClientRects().length};
   },
-  model: () => model, label, who, soft: id => vendor(id) !== 'codex' && prefs[vendor(id) + 'Ask'] === 'ask', allowed: l => remember({ [vendor(model) + 'Ask']: l }), quiet: () => mode === 'private', seen: () => !$('empty').hidden && hub.on && !hub.shows && !(host ? !document.hasFocus() : document.hidden),
+  model: () => model, label, who, soft: id => vendor(id) !== 'codex' && prefs[vendor(id) + 'Ask'] === 'ask', allowed: l => remember({ [vendor(model) + 'Ask']: l }), quiet: () => mode === 'private', seen: () => !!$('desk').offsetWidth && !(host ? !document.hasFocus() : document.hidden),
   near: async () => !recentOK()?[]:once(await files.recent()).filter(f => !f.quiet && !f.lesson).slice(0, 12).map(f => ({ name: f.name, path: f.path || '' })), lesson: (id, kind) => openLes(id, kind), copy, day, enters: e => enters(e), toast, did, flag, home: () => { startPage(true); hub.talk(); },
   file: host && (async path => { const f = await fileAt(path); if (f.elsewhere) return; return f.handle ? open(f.handle.getFile(), f.handle, f.path) : toast('找不到這個檔案，可能搬走或改名了。'); }),
   draft: { get: () => LS.get('desk', ''), set: v => LS.set('desk', v) },
@@ -1807,6 +1821,8 @@ if (host) {
     open: async (m, handle) => { if (doc?.path === m.path) return; const my = opening + 1; await open(handle.getFile(), handle, m.path); if (my === opening) shown(); },
     say: m => (doc ? toast(m.text) : ($('emsg').textContent = m.text, $('emsg').hidden = false)),
     resume: async () => { const o = prefs.resume && !doc && (await files.recent()).find(x => x.sha === LS.get('last')); if (o) reopen(o); },
+    restore: m => restoreSession(m.session),
+    updateFailed: m => updates?.failed(m.reason),
     closing: mayClose, back: () => { closing = false; }, full: m => { full = m.on; },
   });
 }
@@ -1881,6 +1897,7 @@ function resumeButton(last) {
   b.hidden = !current || mode === 'private' || !!current.quiet;
   if (b.hidden) { b.replaceChildren(); b.removeAttribute('title'); b.onclick = null; return; }
   const sha = doc ? doc.sha256 : last.sha;
+  b.dataset.sha=sha;
   const n = Math.min(current.pages, doc ? view.page || 1 : placed(sha));
   const thumb = coverHtml({ sha, kind: current.kind, lesson: current.lesson });
   const { topic, series } = doc ? readingLabel(doc) : { topic: last.name };
@@ -1889,6 +1906,15 @@ function resumeButton(last) {
   b.innerHTML = `${thumb}<span class="resume-copy"><small>繼續閱讀</small><strong dir="auto">${esc(topic)}</strong>
     <span>${esc(detail)}</span></span>${icon('next')}`;
   b.onclick = doc ? () => startPage(false) : () => reopen(last);
+  // Pasted images and bundled PDFs have no persistent file handle. Use only
+  // the visible canvas, in memory, for the return button in this session.
+  const canvas=doc && !doc.handle && view.doc===doc && view.live.get(n)?.el.querySelector('canvas');
+  if(canvas?.width && canvas.height && !b.querySelector('.hcov img')){
+    const preview=document.createElement('canvas');
+    preview.width=320;preview.height=Math.min(480,Math.ceil(320*canvas.height/canvas.width));
+    preview.getContext('2d')?.drawImage(canvas,0,0,320,320*canvas.height/canvas.width);
+    b.querySelector('.hcov').append(preview);
+  }
 }
 async function start(back = true) {
   const [all] = await Promise.all([files.recent(), shelves.load(), pics.ready()]), seen = once(all), list = seen.slice(0, shelves.on ? 5 : 12), e = $('recent'); shelves.paint(); if (hub.tab === 'wsp') shelves.enter();
@@ -1900,7 +1926,10 @@ async function start(back = true) {
     if (papers.press(b)) return;
     if ('rest' in b.dataset) return hub.to('wsp'); if (b.dataset.rm) { await files.drop(b.dataset.rm); return start(); } const o = list.find(v => v.sha === b.dataset.sha); if (o) choose(o, x); };
   resumeButton(list[0]);
-  hub.look('recent', r => { const o = list.find(v => v.sha === r.dataset.v); return o && fileLook(o, counts[o.sha]); }); hub.has({ recent: list.length || false }); if (hub.on) desk.shown(); for (const o of list) if (!pics.cover(o.sha)) drawLater(o);
+  hub.look('recent', r => { const o = list.find(v => v.sha === r.dataset.v); return o && fileLook(o, counts[o.sha]); });
+  hub.has({ recent:list.length, collection:0, live:!$('bBack').hidden });
+  landing.update(list, mode === 'private');
+  desk.shown(); for (const o of list) if (!pics.cover(o.sha)) drawLater(o);
   let was; try { was = sessionStorage.getItem('kgr.open'); } catch { } const o = seen.find(x => x.sha === was);
   if (back && o && !doc && !opening && !host) reopen(o, false); // the page was only reloaded
 }
@@ -2000,14 +2029,6 @@ const projects=projectReading({
   contextChanged:()=>{if(doc&&tab==='paper')composer();},
   locate:source=>kit.jump(source)
 });
-const teachStart=document.createElement('button');
-teachStart.id='teachStart';teachStart.type='button';
-teachStart.textContent=document.documentElement.lang.startsWith('en')?'Learn with my agent':'請 Agent 教我';
-teachStart.onclick=()=>{
-  hub.has({teaching:1,recent:0});hub.talk();desk.shown();$('dq').focus();
-  $('dq').placeholder=document.documentElement.lang.startsWith('en')?'Teach me a topic in Reader…':'例如「我不懂條件機率，請用 Reader 教我」';
-};
-$('rkStart').prepend(teachStart);
 const workspaceStart=document.createElement('button');
 workspaceStart.type='button'; workspaceStart.id='workspaceStart';
 workspaceStart.textContent=document.documentElement.lang.startsWith('en')?'New study workspace':'建立學習工作區';
@@ -2016,7 +2037,7 @@ workspaceStart.onclick=async()=>{
   if(!shelves.on) return toast(document.documentElement.lang.startsWith('en')?'Workspaces unavailable.':'現在無法載入工作區。');
   hub.has({teaching:1,wsp:0});hub.to('wsp');hub.talk();shelves.create();
 };
-teachStart.after(workspaceStart);
+$('rkStart').prepend(workspaceStart);
 const homeScope=document.createElement('button');homeScope.type='button';homeScope.id='rkDeskScope';
 homeScope.onclick=()=>kit.open('scope');$('deskOptions').prepend(homeScope);
 for(const [where,id] of [['rkStart','artStart'],['deskOptions','artHome']]){
@@ -2032,7 +2053,11 @@ looks(); $('stage').dataset.pen = prefs.pen;
 const asked = new URLSearchParams(location.search);
 if (asked.get('print')) printLesson(asked); else {
   annotationTools(LS, icon);
-  menu(); panel(); status(); freshness();
+  landing = setupLanding({hub,desk,shelves,kit,studio,discovery,openArtifacts,choose,placed,coverHtml,fileRow,
+    toast,privateMode:()=>mode==='private'});
+  menu(); panel(); status();
+  updates=setupUpdates({api,host,has,settings,toast,prepare:prepareUpdate,restore:restoreSession,freshness,privateMode:()=>mode==='private'});
+  freshness();
   api('backup/late').then(({ days }) => { const today = new Date().toDateString(); if (days < 3 || LS.get('bkTold', '') === today) return; LS.set('bkTold', today); toast(`備份已經 ${days} 天沒有更新。`, '看原因', () => settings.open('backup')); }, () => { }); // an older server has none
   if (/^[a-f0-9]{64}$/.test(asked.get('scan') || '')) {
     const sha = asked.get('scan');
@@ -2043,5 +2068,47 @@ if (asked.get('print')) printLesson(asked); else {
       const n=Number(asked.get('p'));if(doc?.sha256===sha&&Number.isInteger(n)&&n>0&&n<=doc.pages)go(n);
     })
       .catch(e => toast(e.message)).finally(() => { if (!doc) start(); });
-  } else if (asked.get('lesson')) { history.replaceState(null, '', '/'); openLes(asked.get('lesson'), asked.get('kind') || 'textbook').then(() => { if (!doc) start(); }); } else start();
+  } else if (asked.get('lesson')) { history.replaceState(null, '', '/'); openLes(asked.get('lesson'), asked.get('kind') || 'textbook').then(() => { if (!doc) start(); }); }
+  else if(!host && updates.resume()) { /* restored by this browser tab */ }
+  else start();
+}
+
+function prepareUpdate(restore=true){
+  if(restoring||working1()||save.busy||calls.open||closing||document.querySelector('dialog[open]')||doc&&view.doc!==doc)return {blocked:'busy'};
+  if(mode==='private')return {blocked:'private'};
+  if(nag()||docTabs.unsaved().length)return {blocked:'marks'};
+  const conversation=desk.snapshot();
+  if(!conversation)return {blocked:'temporary'};
+  savePlace();saveDraft();
+  const state=docTabs.snapshot(view,k=>LS.get('draft',{})[k]);
+  if(state.blocked)return state;
+  if(!restore && (state.tabs.length||conversation.draft))return {blocked:'restore'};
+  reloading=Date.now();
+  return { ...state,conversation };
+}
+async function restoreSession(state){
+  restoring=true;
+  const en=document.documentElement.lang.startsWith('en');
+  try{
+    await start(false);
+    if(!state)return;
+    const missing=await docTabs.restore(state,async t=>{
+      if(t.sample==='zh'||t.sample==='en'){
+        const r=await fetch('/samples/sampling-'+t.sample+'.pdf');if(!r.ok)return false;
+        t.file=new File([await r.blob()],t.name,{type:'application/pdf'});t.file.sample=t.sample;
+      }else if(!t.lesson){
+        if(host && t.path){if(!(await host.peek(t.path)).handle)return false;}
+        else{
+          const record=await files.find(t.sha);
+          if(!record?.handle || await files.allowed(record,false)!=='granted')return false;
+          t.handle=record.handle;
+        }
+      }
+      if(t.draft)LS.put('draft',t.key,t.draft,Math.max(40,state.tabs.length));
+      return true;
+    });
+    await desk.restore(state.conversation);
+    if(missing)toast(en?`Could not reopen ${missing} file(s). Check their location and access.`:`有 ${missing} 份檔案無法重新開啟，請確認位置與權限。`);
+  }catch{toast(en?'Some tabs could not be restored.':'部分分頁無法還原。');}
+  finally{restoring=false;}
 }

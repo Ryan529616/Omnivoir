@@ -17,11 +17,26 @@ sealed class ReaderWindow : Form
     /// <summary>The file this window shows, or null on the start page.</summary>
     internal string? File { get; private set; }
     internal bool Ready { get; private set; }
+    internal WindowSession? Pending;
+    internal void UpdateFailed(string reason) => Tell(new { @do="updateFailed", reason });
+    internal async Task<WindowSession?> CaptureSession(bool restore)
+    {
+        if (!Ready || hiding || leaving || asked != null || !Ours(view.Source.AbsoluteUri)) return null;
+        var raw = await view.CoreWebView2.ExecuteScriptAsync(restore ? "window.omnivoirPrepare(true)" : "window.omnivoirPrepare(false)").WaitAsync(TimeSpan.FromSeconds(8));
+        if (JsonNode.Parse(raw) is not JsonObject saved) return null;
+        var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        return new WindowSession(r.X,r.Y,r.Width,r.Height,WindowState == FormWindowState.Maximized,saved);
+    }
+    internal void RefreshInterface(WindowSession snapshot)
+    {
+        Pending=snapshot; Ready=false;
+        view.CoreWebView2.Reload();
+    }
 
     internal ReaderWindow(ReaderApp app, string? file, bool resume)
     {
         this.app = app; first = file; File = file; this.resume = resume;
-        Text = "KG Reader"; Icon = ReaderApp.Icon; MinimumSize = new Size(560, 420); AutoScaleMode = AutoScaleMode.Dpi;
+        Text = "Omnivoir"; Icon = ReaderApp.Icon; MinimumSize = new Size(560, 420); AutoScaleMode = AutoScaleMode.Dpi;
         if (Program.Test) ShowInTaskbar = false;
         Controls.Add(view); Controls.Add(note); Look();
     }
@@ -30,7 +45,9 @@ sealed class ReaderWindow : Form
     /* ---------- place and colours ---------- */
     internal void Place(ReaderWindow? near)
     {
-        StartPosition = FormStartPosition.Manual; var s = app.State;
+        StartPosition = FormStartPosition.Manual; var s = Pending is { } snap ?
+            new State { X=snap.X, Y=snap.Y, W=snap.W, H=snap.H, Max=snap.Max } : app.State;
+        if (Pending != null) near=null;
         if (Program.Test) { Bounds = new Rectangle(-30000, 0, s.W > 0 ? s.W : 1280, s.H > 0 ? s.H : 840); return; }
         var r = new Rectangle(s.X, s.Y, s.W, s.H); var on = Screen.AllScreens.FirstOrDefault(x => x.WorkingArea.IntersectsWith(new Rectangle(r.X + 40, r.Y, Math.Max(1, r.Width - 80), 30)));
         if (r.Width < 400 || on == null)
@@ -88,7 +105,7 @@ sealed class ReaderWindow : Form
             e.Graphics.DrawIcon(ReaderApp.Icon, new Rectangle((w - size) / 2, mid - ScalePx(65), size, size));
             const TextFormatFlags center = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
             using var name = new Font("Segoe UI", 17, FontStyle.Bold);
-            TextRenderer.DrawText(e.Graphics, "KG Reader", name, new Rectangle(0, mid - ScalePx(15), w, ScalePx(36)), ForeColor, center);
+            TextRenderer.DrawText(e.Graphics, "Omnivoir", name, new Rectangle(0, mid - ScalePx(15), w, ScalePx(36)), ForeColor, center);
             TextRenderer.DrawText(e.Graphics, status, Font, new Rectangle(0, mid + ScalePx(23), w, ScalePx(29)), ForeColor, center);
         }
     }
@@ -100,13 +117,13 @@ sealed class ReaderWindow : Form
         {
             note.Update();
             Server.Whole(); var env = app.Web(); var at = app.Server.Address();
-            // Another KG Reader has the browser's folder open, in another language: wait until it is gone.
+            // Another Omnivoir has the browser's folder open, in another language: wait until it is gone.
             while (true) try { await view.EnsureCoreWebView2Async(await env); break; }
                 catch (System.Runtime.InteropServices.COMException x) when (x.HResult == unchecked((int)0x8007139F)) { if (note.Text != ReaderApp.Other) Say(ReaderApp.Other); await Task.Delay(1000); if (IsDisposed) return; }
             if (IsDisposed) return; Prepare(view.CoreWebView2);
             Go(await at);
         }
-        catch (WebView2RuntimeNotFoundException) { Say(T("這台電腦缺少 Microsoft Edge WebView2。\n按這裡打開微軟的下載頁，裝好後再重新打開。", "This computer does not have Microsoft Edge WebView2.\nClick here for Microsoft's download page, install it, and open KG Reader again."), true); note.Cursor = Cursors.Hand; note.Click += (_, _) => Outside("https://developer.microsoft.com/microsoft-edge/webview2/#download"); }
+        catch (WebView2RuntimeNotFoundException) { Say(T("這台電腦缺少 Microsoft Edge WebView2。\n按這裡打開微軟的下載頁，裝好後再重新打開。", "This computer does not have Microsoft Edge WebView2.\nClick here for Microsoft's download page, install it, and open Omnivoir again."), true); note.Cursor = Cursors.Hand; note.Click += (_, _) => Outside("https://developer.microsoft.com/microsoft-edge/webview2/#download"); }
         catch (Exception x) when (x is ServerError) { Say(x.Message, true); }
         catch (Exception x) { Program.Log("window: " + x); Say(T("視窗打不開。細節在 ", "The window could not open. Details are in ") + Path.Combine(Program.Data, "app.log"), true); }
     }
@@ -116,7 +133,7 @@ sealed class ReaderWindow : Form
     void Prepare(CoreWebView2 w)
     {
         var s = w.Settings; s.AreBrowserAcceleratorKeysEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = s.IsSwipeNavigationEnabled = false; s.AreDevToolsEnabled = Program.Test;
-        w.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(w.DocumentTitle) ? "KG Reader" : w.DocumentTitle;
+        w.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(w.DocumentTitle) ? "Omnivoir" : w.DocumentTitle;
         w.NavigationStarting += (_, e) => { if (address == null || !e.Uri.StartsWith(address, StringComparison.Ordinal)) { e.Cancel = true; if (e.IsUserInitiated) Outside(e.Uri); } };
         w.NavigationCompleted += (_, e) => { if (e.IsSuccess) { note.Text = ""; view.Visible = true; note.Visible = false; if (!Program.Test && ActiveForm == this) view.Focus(); } else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Say(T("連不上閱讀器的伺服器。", "The reader's server does not answer."), true); };
         w.NewWindowRequested += (_, e) => { e.Handled = true; Outside(e.Uri); };
@@ -213,7 +230,14 @@ sealed class ReaderWindow : Form
         switch (S("do"))
         {
             case "artifactCapture": _ = CaptureArtifact(id); break;
-            case "ready": Ready = true; if ((first ?? File) is { } f) { first = null; Open(f); } else if (resume && quiet++ == 0) Tell(new { @do = "resume" }); if (!Program.Test && ActiveForm == this) view.Focus(); break;
+            case "ready":
+                Ready = true;
+                if (Pending is { } snap) { Pending=null; first=null; quiet++; Tell(new { @do="restore", session=snap.Session }); }
+                else if ((first ?? File) is { } f) { first = null; Open(f); }
+                else if (resume && quiet++ == 0) Tell(new { @do = "resume" });
+                if (!Program.Test && ActiveForm == this) view.Focus();
+                break;
+            case "applyUpdate": _ = app.ApplyUpdate(this,S("action"),m["restore"]?.GetValue<bool>() ?? true,S("version")); break;
             case "pick": BeginInvoke(() => { if (!IsDisposed) Give(id, PickFile(this)); }); break; // not inside the page's call: a dialog keeps its own message loop
             case "folder": var at = S("path"); BeginInvoke(() => { if (!IsDisposed) Tell(new { id, path = PickFolder(this, at) }); }); break;
             case "file": Give(id, S("path")); break;
@@ -257,7 +281,7 @@ sealed class ReaderWindow : Form
     void Bye(bool busy)
     {
         Remember();
-        if (busy && quitting && !Program.Test && MessageBox.Show(this, T("還有一題沒有答完，現在結束就會停掉。\n要結束嗎？", "A question is still being answered. Quitting stops it.\nQuit anyway?"), "KG Reader", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { asked?.TrySetResult(false); return; }
+        if (busy && quitting && !Program.Test && MessageBox.Show(this, T("還有一題沒有答完，現在結束就會停掉。\n要結束嗎？", "A question is still being answered. Quitting stops it.\nQuit anyway?"), "Omnivoir", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { asked?.TrySetResult(false); return; }
         if (busy && !quitting) { hiding = true; Program.Log("closed while a question is running; waiting for it"); Hide(); asked?.TrySetResult(true); return; } // the answer goes on; "idle" closes the window then
         leaving = true; asked?.TrySetResult(true); Close();
     }

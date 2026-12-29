@@ -55,9 +55,9 @@ export function setupShelves(o) {
     }).join('');
   }
   function paint() {
-    const now = document.activeElement, row = now?.closest?.('#ws [data-v]')?.dataset.v, was = now?.closest?.('[data-ws]')?.dataset.ws, top = col.closest('#hlist').scrollTop, up = col.scrollTop;
+    const now = document.activeElement, row = now?.closest?.('#ws [data-v]')?.dataset.v, was = now?.closest?.('[data-ws]')?.dataset.ws, top = $('hlist').scrollTop, up = col.scrollTop;
     col.innerHTML = `${branch('') || '<p class="by">把同一個主題的檔案放在一起，像資料夾一樣，可以分層。檔案留在原來的地方，不會搬走或複製。</p>'}${loose.length || at === LOOSE ? `<div class="wr${at === LOOSE ? ' on' : ''}"><button type="button" class="wn" data-at="${LOOSE}"${at === LOOSE ? ' aria-current="true"' : ''} title="還沒放進工作區的檔案">${icon('inbox')}<span>未分類</span><small>${loose.length || ''}</small></button></div>` : ''}<button type="button" class="nw0" data-new>${icon('plus')}新工作區</button>${!taught && o.teach() ? '<p class="by">要教材時，對 Claude Code 或 Codex 說「做教材：想學的主題」。寫好會列在「未分類」。</p>' : ''}`;
-    view.hidden = !at; if (at) paintView(); paintPane(); o.painted(some()); col.closest('#hlist').scrollTop = top; col.scrollTop = up;
+    view.hidden = !at; if (at) paintView(); paintPane(); o.painted(some()); $('hlist').scrollTop = top; col.scrollTop = up;
     if (at !== seenAt) { // on a low window the names scroll by themselves: the one on show is among them
       seenAt = at; const on = col.querySelector('.wr.on'), a = on?.getBoundingClientRect(), b = col.getBoundingClientRect();
       if (a && b.height && (a.top < b.top || a.bottom > b.bottom)) col.scrollTop += a.top - b.top - (b.height - a.height) / 2;
@@ -93,6 +93,7 @@ export function setupShelves(o) {
     o.catalog?.(lessons);
   }
   me.current = () => { const s = get(at); return s && {id:s.id, name:s.name}; };
+  me.documents = () => [...new Map([...list.flatMap(s => s.items), ...all].map(x => [x.sha, x])).values()];
   me.create = () => name('');
   /** What the picture on the right needs about one row. */
   me.look = r => { if (r.dataset.c) return ideas.look(r); const x = JSON.parse(r.dataset.it); return o.look({ ...x, title: x.title }, counts[x.sha], e => open(x, e)); };
@@ -171,7 +172,7 @@ export function setupShelves(o) {
   async function named(value, i) {
     const n = naming; if (!n) return; naming = null; value = value.trim(); if (!value || (n.id && get(n.id)?.name === value)) return paint();
     if (n.id) { const was = get(n.id).name; return change({ op: 'name', id: n.id, name: value }, `改名為「${value}」`, () => change({ op: 'name', id: n.id, name: was })); }
-    const r = await change({ op: 'new', name: value, up: n.up }); if (!r) return; if (n.item) return put(r.id, [n.item]); if (i) show(r.id);
+    const r = await change({ op: 'new', name: value, up: n.up }); if (!r) return; if (n.item) return put(r.id, [n.item]); if (i) { show(r.id); me.created?.(); }
   }
   const keys = e => { if (e.target.id !== 'wsn' || e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); named(e.target.value, true); } if (e.key === 'Escape') { e.stopPropagation(); naming = null; paint(); } };
   col.onkeydown = keys; col.addEventListener('focusout', e => { if (e.target.id === 'wsn' && naming) named(e.target.value, false); });

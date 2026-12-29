@@ -24,7 +24,7 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         self.app = app; self.file = file; first = file; self.resume = resume
         window = Frame(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 840), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         super.init()
-        window.title = "KG Reader"; window.minSize = NSSize(width: 560, height: 420); window.delegate = self
+        window.title = "Omnivoir"; window.minSize = NSSize(width: 560, height: 420); window.delegate = self
         window.isReleasedWhenClosed = false; window.isRestorable = false
         window.titlebarAppearsTransparent = true; window.titlebarSeparatorStyle = .none // the title bar then shows the window's own colour
         back.wantsLayer = true
@@ -142,11 +142,11 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     }
     private func titled() {
         var t = view?.title ?? ""
-        for suffix in [" — KG Reader", "，KG Reader", ", KG Reader"] where t.hasSuffix(suffix) {
+        for suffix in [" — Omnivoir", "，Omnivoir", ", Omnivoir"] where t.hasSuffix(suffix) {
             t.removeLast(suffix.count)
             break
         }
-        window.title = t.isEmpty ? "KG Reader" : t
+        window.title = t.isEmpty ? "Omnivoir" : t
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -494,7 +494,7 @@ enum AtLogin {
         try SMAppService.mainApp.register()
         if SMAppService.mainApp.status == .requiresApproval {
             SMAppService.openSystemSettingsLoginItems()
-            throw ServerError(T("請在打開的系統設定裡允許 KG Reader。", "Allow KG Reader in the System Settings that just opened."))
+            throw ServerError(T("請在打開的系統設定裡允許 Omnivoir。", "Allow Omnivoir in the System Settings that just opened."))
         }
     }
 }

@@ -90,6 +90,32 @@ export function documentTabs({ host, select, last, leaving, gone, home, back, re
     } finally { switching = false; }
   }
   return {
+    // Never serialize handles, document bytes, private tabs, or navigation objects.
+    snapshot(view, draft) {
+      const tabs=[];
+      for(const t of items.values()){
+        if(t.secret || t.left?.mode==='private')return {blocked:'private'};
+        if(!t.lesson && !t.path && !t.handle && !t.file?.sample)return {blocked:'temporary'};
+        const {key,sha,title,series,name,lesson,path,slides}=t;
+        const live=t===current && view.doc?.sha256===sha;
+        tabs.push({key,sha,title,series,name,lesson,path,slides,sample:t.file?.sample,
+          at:live?view.where():t.at,zoom:live?view.zoom:t.zoom,draft:draft(key)});
+      }
+      return {tabs,active:current?.key,home:atHome};
+    },
+    async restore(state,resolve) {
+      if(items.size)return;
+      let missing=0;
+      for(const t of state.tabs){
+        if(!await resolve(t)){missing++;continue;}
+        items.set(t.key,t);
+      }
+      paint();
+      const target=items.get(state.active)||items.values().next().value;
+      if(target)await visit(target);
+      if(state.home && current)home();
+      return missing;
+    },
     show(d, title, series, home) {
       const id = key(d), t = items.get(id) || { key:id };
       if (t.sha !== d.sha256) { delete t.at; delete t.zoom; delete t.navigation; delete t.metrics; delete t.left; }
