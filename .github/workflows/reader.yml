@@ -44,6 +44,8 @@ jobs:
           npm install --prefix tools --no-save --no-package-lock --ignore-scripts playwright-core@1.61.1
           node tools/node_modules/playwright-core/cli.js install --with-deps ${{ matrix.engine }}
       - name: Read both bundled papers without an AI account
+        env:
+          DEBUG: ${{ runner.os == 'macOS' && 'pw:browser' || '' }}
         run: node tools/reader-smoke.mjs ${{ matrix.engine }}
       - if: runner.os == 'Windows'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0

@@ -100,8 +100,13 @@ async function check(lang){
     await p.waitForFunction(()=>document.querySelectorAll('.doc-tab').length===2);
     await p.click('.doc-tab:first-child button:first-child');await onPage(1);
     await p.waitForFunction(()=>document.querySelector('.doc-tab:first-child #where'));
-    const other=ctx.waitForEvent('page',{timeout:12000});
-    await p.click('#newWindow');const next=await other;
+    // Observe both promises before clicking. If WebKit exits during the click,
+    // the pending page event must not mask the browser's original error.
+    console.log(lang,'opening a second window');
+    const [next]=await Promise.all([
+      ctx.waitForEvent('page',{timeout:12000}),
+      p.click('#newWindow')
+    ]);
     await next.waitForSelector('#bOpen2',{timeout:14000});assert.equal(await next.evaluate(()=>!!window.opener),false);
     await next.close();
     // Exercise the real OCR worker and both local language packs.
@@ -117,6 +122,7 @@ async function check(lang){
     assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);assert.deepEqual(model,[]);
     console.log('PASS',lang,'offline startup, sample, crop, links, equation, table, return, tabs, window and OCR');
   }catch(e){
+    console.error('Reader smoke test failed',lang,{connected:browser.isConnected(),pageClosed:p.isClosed()},e);
     await shot('failure').catch(()=>{});
     console.error({errors,outside,model,detail:(await p.locator('#cur').textContent({timeout:1000}).catch(()=>''))?.slice(0,700)});
     throw e;
