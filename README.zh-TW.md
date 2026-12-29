@@ -145,7 +145,7 @@ sh start.sh
 
 保留終端機視窗。若沒有自動開啟瀏覽器，請開啟終端機顯示的本機網址。按 Ctrl+C 停止服務。Linux 上要使用 AI，請在執行 Reader 的主機安裝並登入對應的命令列工具。瀏覽器可能要求重新選擇檔案，或將畫線另存為新檔。
 
-要執行本機檢查，依序執行 `npm install --prefix tools --no-save --no-package-lock --ignore-scripts playwright-core@1.61.1`、`node tools/node_modules/playwright-core/cli.js install chromium` 和 `node tools/reader-smoke.mjs chromium`。測試使用暫存資料夾。系統依賴以及 Firefox、WebKit 設定見上方跨平台測試連結。
+要執行本機檢查，依序執行 `npm install --prefix tools --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1`、`node tools/node_modules/playwright-core/cli.js install chromium` 和 `node tools/reader-smoke.mjs chromium`。測試使用暫存資料夾。系統依賴以及 Firefox、WebKit 設定見上方跨平台測試連結。
 
 Mac 的程式也可以自己建置，例如 Intel 處理器的 Mac。先裝好 Node.js 和 Apple 的命令列工具（`xcode-select --install`），再執行：
 

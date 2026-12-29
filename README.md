@@ -150,7 +150,7 @@ sh start.sh
 
 Keep the terminal open. If the browser does not open, follow the loopback URL printed there. Press Ctrl+C to stop the service. To use an assistant on Linux, install and sign in to the provider's CLI on the host running Reader. A browser can ask you to choose a file again or download a new copy instead of overwriting the original.
 
-For local checks, run `npm install --prefix tools --no-save --no-package-lock --ignore-scripts playwright-core@1.61.1`, then `node tools/node_modules/playwright-core/cli.js install chromium` and `node tools/reader-smoke.mjs chromium`. The test uses a temporary profile. See the workflow for OS dependencies and Firefox and WebKit checks.
+For local checks, run `npm install --prefix tools --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1`, then `node tools/node_modules/playwright-core/cli.js install chromium` and `node tools/reader-smoke.mjs chromium`. The test uses a temporary profile. See the workflow for OS dependencies and Firefox and WebKit checks.
 
 To build the Mac program yourself, for example for a Mac with an Intel processor, install Node.js and Apple's command line tools (`xcode-select --install`), then run:
 
