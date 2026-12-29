@@ -18,6 +18,14 @@ const LABEL = { zh: { eq: '式', fig: '圖', ex: '例', q: '題', table: '表' }
 export const label = (kind, no, lang) => `${LABEL[lang][kind]} ${no}`;
 export const many = v => (Array.isArray(v) ? v : v ? [v] : []);
 export const uses = b => many(b.use);
+/** Figures attached to a block: a standalone `fig` block, or `fig` (question) and `afig` (answer) on a `q` block. */
+export function figsOf(b, part = 'all') {
+  if (!b) return [];
+  if (b.t === 'fig') return part === 'a' ? [] : [{ fig: b.fig, zh: b.zh, en: b.en, part: 'f', idx: 0 }];
+  if (b.t !== 'q') return [];
+  const norm = (v, p) => many(v).map((x, idx) => (typeof x === 'string' ? { fig: x, part: p, idx } : x && typeof x === 'object' ? { ...x, part: p, idx } : { fig: '', part: p, idx }));
+  return part === 'q' ? norm(b.fig, 'f') : part === 'a' ? norm(b.afig, 'af') : [...norm(b.fig, 'f'), ...norm(b.afig, 'af')];
+}
 /** The blocks without the kinds in `off`. A section or slide that then only has linking words left goes with them. */
 export function without(blocks, off) {
   if (!many(off).length) return blocks; const parts = []; for (const b of blocks) { if (!parts.length || ['h', 'slide'].includes(b.t)) parts.push([]); parts.at(-1).push(b); }
@@ -28,7 +36,7 @@ export function without(blocks, off) {
 export function context(base, ed) {
   const facts = new Map(many(base.facts).map(f => [f.id, f])), no = new Map(), at = new Map(), count = {};
   const put = (kind, key, id) => { const k = `${kind}:${key}`; if (no.has(k)) return; no.set(k, count[kind] = (count[kind] || 0) + 1); at.set(k, id); };
-  for (const b of many(ed?.blocks)) { if (b.t === 'eq') put('eq', uses(b)[0], b.id); if (b.t === 'fig') put('fig', b.fig, b.id); if (['ex', 'q', 'table'].includes(b.t)) put(b.t, b.id, b.id); }
+  for (const b of many(ed?.blocks)) { if (b.t === 'eq') put('eq', uses(b)[0], b.id); for (const g of figsOf(b)) if (g.fig) put('fig', g.fig, b.id); if (['ex', 'q', 'table'].includes(b.t)) put(b.t, b.id, b.id); }
   let values = scope(); try { values = solve(base.values || {}); } catch { /* the check names the value that is wrong */ }
   return { base, ed, facts, no, at, values };
 }
@@ -47,14 +55,14 @@ export function fill(s, lang, cx, { ref = (k, t) => t, miss = k => `{{${k}}}` } 
 export function sourcesOf(b, cx) {
   const out = [], add = (s, fact) => { if (!out.some(o => o.key === s.s && o.q === (s.q || '') && o.p === s.p)) out.push({ key: s.s, q: s.q || '', p: s.p, fact }); };
   for (const id of uses(b)) for (const s of many(cx.facts.get(id)?.src)) add(s, id);
-  if (b.t === 'fig') for (const s of many(cx.base.figs?.[b.fig]?.src)) add(s);
+  for (const g of figsOf(b)) for (const s of many(cx.base.figs?.[g.fig]?.src)) add(s);
   return out;
 }
 
 /** The pieces of text of a block in one language. */
 export function textsOf(b, lang) {
   const t = lang === 'en' ? 'en' : 'zh', pick = x => (x && typeof x === 'object' ? x[t] : x), o = [b[t]];
-  if (b.t === 'q') o.push(b['a' + t]);
+  if (b.t === 'q') { o.push(b['a' + t]); for (const g of figsOf(b)) o.push(g[t]); }
   for (const x of many(b.items)) o.push(pick(x)); for (const x of many(b.head)) o.push(pick(x)); for (const r of many(b.rows)) for (const c of r) o.push(pick(c));
   return o.filter(x => x !== undefined && x !== null && x !== '').map(String);
 }
@@ -72,6 +80,11 @@ export function plainOf(b, lang, cx) {
   const f = s => fill(s, lang, cx).replace(/\*\*/g, ''), n = k => (cx.no.get(k) ? label(k.split(':')[0], cx.no.get(k), lang) + ' ' : ''), body = textsOf(b, lang).map(f);
   if (b.t === 'eq') return `${n('eq:' + uses(b)[0])}$$${cx.facts.get(uses(b)[0])?.tex || ''}$$`;
   if (b.t === 'fig') return `${n('fig:' + b.fig)}${body.join(' ')} ${figText(cx.base.figs?.[b.fig], lang)}`;
+  if (b.t === 'q') {
+    const t = lang === 'en' ? 'en' : 'zh', gf = l => l.map(g => `${n('fig:' + g.fig)}${g[t] ? f(g[t]) + ' ' : ''}${figText(cx.base.figs?.[g.fig], lang)}`).join('\n');
+    const q = [b[t] && f(b[t]), gf(figsOf(b, 'q'))].filter(Boolean).join('\n'), a = [b['a' + t] && f(b['a' + t]), gf(figsOf(b, 'a'))].filter(Boolean).join('\n');
+    return n(`q:${b.id}`) + q + (a ? `\n答：${a}` : '');
+  }
   if (b.t === 'h' || b.t === 'slide') return '# ' + body.join(' ');
   if (b.t === 'list') return body.map(x => '- ' + x).join('\n');
   return (['ex', 'q', 'table'].includes(b.t) ? n(`${b.t}:${b.id}`) : '') + body.join(b.t === 'q' ? '\n答：' : ' ');

@@ -1,0 +1,345 @@
+/* The toolbar gives the document the spare width. If there isn't room for a
+   readable title, wrap groups as units instead of clipping the last tool. */
+#app>header {
+  flex-wrap:wrap; height:auto; min-height:50px; padding-block:6px; row-gap:4px;
+  /* A drag starting in the gaps between tools must not start a text range
+     that continues into the document or the answer pane. */
+  -webkit-user-select:none;user-select:none;
+}
+#app>header :is(input,textarea) {-webkit-user-select:text;user-select:text}
+#app>header>.hr {max-width:100%;flex-wrap:wrap;margin-left:auto;color:var(--ink)}
+#app>header>.hr button {flex:none}
+#app>header #bSet {border-inline-start-color:var(--rule);border-radius:0 8px 8px 0;margin-inline-start:3px}
+#app>header #bSel {margin-right:0}
+#app>header:not(.rk-more) .hr>button#floatTools:not([hidden]) {display:inline-flex}
+#app>header #zoom {gap:1px}
+#app>header #bLang {color:var(--ink)}
+#app>header #bLang .ic {color:var(--dim)}
+#app>header #bMap:not([aria-pressed=true]) {color:var(--dim)}
+#app>header #bMap:not([aria-pressed=true]):hover {color:var(--ink)}
+#app>header #openGlasses {font-size:13px;color:var(--dim);padding:0 6px}
+#app>header>.hl {min-width:min(310px,100%);flex:1 1 0}
+#mark {
+  display:inline-flex;align-items:center;gap:9px;color:var(--ink);
+  font:650 16px var(--ui);white-space:nowrap;margin:0 6px;
+}
+#app>header #where {
+  display:block;flex:1;text-align:left;font:550 14px/1.35 var(--ui);
+  padding:0 8px;overflow:hidden;text-overflow:ellipsis;
+}
+#where small {display:block;font:400 12px/1.35 var(--ui);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#where:hover {color:var(--acc)}
+#fileInfo {
+  position:fixed;inset:56px auto auto 12px;margin:0;width:max-content;
+  max-width:min(560px,100% - 24px);max-height:60vh;overflow:auto;
+  background:var(--card);color:var(--ink);border:1px solid var(--rule);
+  border-radius:11px;box-shadow:var(--lift);padding:14px 18px;
+  overflow-wrap:anywhere;user-select:text;
+}
+#fileInfo div:not(:empty) {color:var(--dim);font-size:13px;margin-top:6px}
+#bHome[aria-pressed=false] span {display:none}
+#bHome[aria-pressed=true] {order:1;width:auto;padding:0 10px;margin-inline-start:8px}
+
+/* Home can cover a live document. Keep only the global actions in reach. */
+#app>header:has(#mark:not([hidden]))>.hl {min-width:0;flex:1 0 auto;gap:4px}
+#app>header:has(#mark:not([hidden]))>.hr {flex:0 0 auto;justify-content:flex-end}
+#app>header:has(#mark:not([hidden]))>:is(.grp,#bar,#bWhy),
+#app>header:has(#mark:not([hidden]))>.hl>:not(#mark,#bHome,#docTabs,#newWindow),
+#app>header:has(#mark:not([hidden]))>.hr>button:not(#rkOpen,#newWindow,#bSet,#bDiscover,#bResearch,#bStudio) {display:none!important}
+#app>header:has(#mark:not([hidden]))>.hr>button:is(#bDiscover,#bResearch,#bStudio):not([hidden]) {display:inline-flex}
+
+@media (min-width:981px) and (max-width:1320px) {
+  #app>header>.hl {min-width:300px;gap:4px}
+  #app>header .hl #bOpen {font-size:0;gap:0;padding:0;width:34px}
+  #app>header #rdOpen span {display:none}
+  #app>header #rdOpen {padding-inline:5px}
+  #app>header #noText span {display:none}
+}
+@media (min-width:820px) and (max-width:980px) {
+  #app>header:has(#eds[hidden]):not(.rk-more) .hr>button:is(#bResearch,#bSel,#bPen,#bPic,#bMap,#bPop):not([hidden]) {display:inline-flex}
+  #app>header .tl1 span {display:none}
+  #app>header .tl1 {width:34px;padding:0}
+}
+@media (max-width:980px) {
+  #app>header>.hl {min-width:min(265px,100%)}
+  #app>header:not(.rk-more)>.hr {flex-basis:auto}
+  #app>header:has(#eds:not([hidden])) .hr>button:is(#bLang,#bNote):not([hidden]) {display:inline-flex}
+  #app>header #rkMore[aria-expanded=true] {background:var(--soft)}
+  #app>header .hl #bOpen {font-size:0;gap:0;padding:0;width:34px}
+  #app>header #where {font-size:13px;padding-inline:5px}
+  #app>header #eds {max-width:100%;overflow-x:auto}
+}
+@media (max-width:820px) {
+  #app #nav {position:absolute;top:0}
+}
+@media (max-width:720px) {
+  #app>header:not(.rk-more)>.hr {margin-left:0;flex-basis:100%;justify-content:flex-start}
+  #app>header:not(.rk-more):has(#eds:not([hidden]))>.hr {flex:1 1 auto;justify-content:flex-end}
+  #app>header #bSet {margin-left:auto}
+  #app>header.rk-more #bSet {margin-left:0}
+}
+@media (max-width:670px) {
+  #app>header:has(#mark:not([hidden])) .hr :is(#bResearch,#bStudio,#bDiscover) span {display:none}
+  #bHome[aria-pressed=true] {margin:0}
+}
+@media (max-width:505px) {
+  #bHome[aria-pressed=true] span {display:none}
+  #bHome[aria-pressed=true] {padding:0;width:32px}
+  #mark {font-size:14px;gap:6px;margin-inline:2px}
+  #app>header>.hl {min-width:min(240px,100%)}
+  #app>header:has(#mark:not([hidden]))>.hl {min-width:0}
+  #app>header:not(.rk-more) #pager {margin-inline-start:auto}
+  #app>header:not(.rk-more) #eds:not([hidden])~#pager {margin-inline-start:0}
+  #app>header:not(.rk-more) #pager .sq {width:29px}
+  #app>header:not(.rk-more) #pn {width:36px}
+}
+
+/* The open document, or the last file available to this window. */
+#empty {background:color-mix(in srgb,var(--desk) 55%,var(--panel))}
+#desk:not(.on) {justify-content:safe center}
+#desk:not(.on) #ready {order:1;margin:18px auto 0}
+#desk:not(.on) #ready:not(:has(details[open])) {border:0;background:none;padding:0}
+#desk:not(.on) #ready:not(:has(details[open]))>p {display:none}
+#desk:not(.on) #ready #aiSetup>summary {margin:4px 0}
+#hopen {gap:6px}
+#hopen #rkQuick {padding-inline:5px}
+#desk.on #bBack {display:none}
+#bBack {
+  gap:18px;padding:18px 20px;margin-bottom:32px;text-align:left;
+  background:var(--card);border:1px solid var(--rule);border-radius:14px;
+  box-shadow:0 2px 5px rgb(20 28 45/.04);
+}
+#bBack:hover {border-color:var(--acc)}
+#bBack .hcov {width:54px;height:72px}
+.resume-copy {display:grid;flex:1;gap:3px;color:var(--dim);font-size:13px}
+.resume-copy>span {overflow:hidden;text-overflow:ellipsis}
+.resume-copy small {font-size:13px;color:var(--acc);font-weight:600}
+.resume-copy strong {overflow:hidden;text-overflow:ellipsis;font:600 18px/1.5 var(--book);color:var(--ink)}
+#bBack>.ic {color:var(--acc);width:22px;height:22px}
+#dhi {font:600 20px/1.45 var(--ui);margin-bottom:10px;text-align:left}
+#dask .box {border-radius:14px}
+#dask .box:focus-within {box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 12%,transparent)}
+#dask #dq {min-height:76px;font-size:16px}
+#desk.on #dq {min-height:44px}
+#rkStart {margin:12px 0 0 -6px;gap:2px 4px}
+#rkStart button {font-size:13.5px;padding-inline:5px}
+.start-file{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#samplePDF{min-height:42px;padding:0 15px;border:1px solid var(--rule);font-size:15px;color:var(--ink)}
+#samplePDF:hover{border-color:var(--acc);color:var(--acc)}
+.lead .start-note{margin:13px 0 10px;font-size:14px;color:var(--dim);line-height:1.6}
+#rkStart{width:100%;border-top:1px solid var(--hair);padding-top:12px}
+#rkStart button{color:var(--dim)}
+#rkStart button:hover{color:var(--acc)}
+#spec .sheet{padding:25px 28px;background:#fff;color:#16334b}
+#spec .sheet small{display:block;color:#007767;font:600 10px/1.4 var(--ui);letter-spacing:1.4px}
+#spec .sheet strong{display:block;font:600 19px/1.35 var(--book);margin:9px 0 14px}
+#spec .fr{padding:3px;margin-top:16px}
+#spec .fr img{display:block;width:100%}
+#spec .say{top:248px;width:fit-content;max-width:90%;padding:10px 16px}
+#spec .say b{font-size:12px;color:var(--acc)}
+#spec .say p{margin-top:2px}
+#empty:not(.back) .st{display:flex;flex-direction:column}
+#empty:not(.back) #ready.setup{order:3;margin:24px 0 0;padding-top:15px;border-top:1px solid var(--rule)}
+#empty:not(.back) #ready.setup>p{margin-bottom:4px}
+#htabs {overflow-x:auto}
+#htabs [role=tab] {flex:none}
+@media(max-width:820px) {
+  .dz {min-height:0;padding:0 clamp(20px,5vw,36px)}
+  .lead h1 {font-size:28px}
+  .lead p {font-size:15px}
+  #home {grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)}
+  #desk:not(.on) {padding:14px 16px}
+  #bBack {margin-bottom:14px;gap:12px;padding:10px 14px}
+  #bBack .hcov {width:36px;height:48px}
+  .resume-copy {gap:0}
+  .resume-copy strong {font-size:15px}
+  #dhi {font-size:16px;margin-bottom:6px}
+  #dask #dq {min-height:48px}
+  #dask .box {padding:6px}
+  #hdrop {inset:8px}
+}
+@media(max-width:820px) and (max-height:630px) {
+  #desk:not(.on) #dhi {display:none}
+  #bBack {margin-bottom:8px;padding-block:6px}
+  #desk:not(.on) #dq {min-height:36px}
+  #bBack .resume-copy {display:block}
+  .resume-copy strong {display:block}
+  .resume-copy small {float:right;margin-left:8px}
+}
+
+/* The page owns the floating palette. Home, the map and printouts do not. */
+#main:has(#empty:not([hidden])) #annotationTools,
+.mapping :is(#annotationTools,#floatTools),.print #annotationTools {display:none}
+#annotationTools.floating {
+  position:absolute;z-index:5;width:max-content;border:1px solid var(--rule);
+  background:var(--card);border-radius:15px;padding:5px;box-shadow:var(--lift);
+  user-select:none;-webkit-user-select:none;
+}
+.annotation-row,#annotationButtons {display:flex;align-items:center;gap:2px}
+#annotationTools .sq {width:32px;color:var(--dim);border-radius:9px}
+#annotationTools .sq:hover {color:var(--ink)}
+#annotationTools #moveTools {width:24px;cursor:grab;touch-action:none}
+#annotationTools.moving #moveTools {cursor:grabbing;color:var(--acc)}
+#annotationButtons {padding-inline-end:6px;margin-inline-end:3px;border-inline-end:1px solid var(--rule)}
+#annotationButtons .tl1 {margin:0;width:auto;gap:6px;padding:0 10px;font-size:13px;border-radius:9px}
+#annotationButtons .tl1 span {display:inline}
+#annotationTools.compact .tl1 {width:34px;padding:0}
+#annotationTools.compact .tl1 span {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#annotationTools.compact .annotation-row {flex-wrap:wrap;justify-content:center}
+#annotationTools.compact #annotationButtons {flex-wrap:wrap;justify-content:center}
+#annotationTools.floating #pens {
+  position:static;translate:none;border:0;border-radius:0;box-shadow:none;
+  background:transparent;padding:4px 6px 9px;margin-bottom:4px;border-bottom:1px solid var(--rule);
+  justify-content:space-evenly;flex-wrap:wrap;gap:8px;
+}
+#annotationTools #pens .dot {width:22px;height:22px}
+#annotationTools.compact #pens button:last-child {padding:0 3px}
+#annotationTools.folded :is(#annotationButtons,#dockTools,#pens) {display:none}
+#annotationTools.folded #foldTools {width:48px;gap:1px}
+#annotationTools.folded #foldTools .ic:last-child {width:14px}
+#annotationTools.folded:has(.tl1[aria-pressed=true]) #foldTools {background:var(--soft);color:var(--acc)}
+@media(max-width:820px){
+  #nav:not([hidden])~#stage #annotationTools.floating {display:none}
+}
+@media print {#annotationTools{display:none}}
+
+#app #rkOpen.combined {gap:7px;color:var(--ink);margin-inline-start:5px;padding:0 9px;font-weight:500}
+#app #rkOpen.combined .ic:first-child {color:var(--acc)}
+#app #rkOpen.combined .ic:last-child {width:14px;color:var(--dim)}
+#app:has(~#readerTools:popover-open) #rkOpen.combined {background:var(--soft);color:var(--acc)}
+#readerTools {
+  position:fixed;inset:auto 10px auto auto;margin:0;width:min(470px,100vw - 16px);
+  border:1px solid var(--rule);border-radius:14px;background:var(--card);color:var(--ink);
+  padding:13px;box-shadow:var(--lift);overflow:auto;overscroll-behavior:contain;
+}
+#readerTools:popover-open {display:grid;grid-template-columns:1fr 1fr;gap:12px 0}
+#readerTools section {display:flex;flex-direction:column;gap:2px}
+#readerTools section:first-child {padding-right:10px}
+#readerTools section+section {border-left:1px solid var(--rule);padding-left:10px}
+#readerTools h3 {font:600 13px/1.5 var(--ui);padding:4px 10px 8px;color:var(--dim)}
+#readerTools button {gap:10px;justify-content:flex-start;min-height:38px;padding:5px 10px;text-align:left;white-space:normal}
+#readerTools button span {display:inline}
+#readerTools button .ic {color:var(--dim)}
+#readerTools button:hover:not(:disabled),#readerTools button:hover:not(:disabled) .ic {color:var(--acc);background:var(--soft)}
+#readerTools>div {grid-column:1/-1;display:flex;justify-content:space-around;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:9px}
+#readerTools>div button {font-size:13px;color:var(--dim);gap:6px;min-height:32px}
+@media(max-width:1180px) {
+  #app #rkOpen.combined {padding-inline:5px;gap:4px}
+  #app>header:has(#mark[hidden]) #rkOpen.combined span:not(#rkCount) {display:none}
+}
+@media(max-width:500px) {
+  #readerTools {padding:9px}
+  #readerTools button {font-size:13px;padding:4px;gap:6px}
+  #readerTools h3 {padding-inline:4px}
+  #readerTools>div button .ic {display:none}
+  #readerTools section:first-child {padding-right:5px}
+  #readerTools section+section {padding-left:5px}
+}
+
+/* Documents and window controls share one line. Page actions have a separate
+   flex row in the window layout, never an overlay on the first line of text. */
+#app>header:has(#readerRow) {padding-block:5px 0;row-gap:4px}
+#app>header:has(#mark:not([hidden])) {padding-bottom:5px}
+#app>header:has(#mark:not([hidden])) #readerRow {display:none}
+#app>header:has(#readerRow)>.hl {flex:1 1 0;min-width:0;gap:4px}
+#app>header:has(#readerRow)>.hr {flex:0 0 auto;gap:3px;justify-content:flex-end}
+#app>header:has(#readerRow) #newWindow:not([hidden]) {display:inline-flex;width:auto;padding:0 7px;gap:5px;font-size:13px}
+#docTabs {display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain;margin-left:4px}
+#app #newWindow {margin-left:auto;order:2}
+#app>header:has(#readerRow) .hl>#newTab {margin-right:4px}
+#readerRow #globalTools {flex:0 0 auto;gap:2px;max-width:100%;flex-wrap:wrap}
+#readerRow #globalTools #bSet {margin-left:3px}
+.doc-tab {display:flex;align-items:center;flex:0 1 238px;min-width:140px;border-radius:9px;padding:2px 4px;background:var(--hov);gap:1px}
+.doc-tab:only-child {flex-basis:360px;min-width:0}
+.doc-tab:has([aria-current]) {background:var(--soft)}
+#app #docTabs .doc-tab>:first-child {display:block;flex:1;min-width:0;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:13px}
+#docTabs .doc-tab small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim);font:400 12px/1.35 var(--ui)}
+#docTabs .doc-tab [aria-current] {color:var(--acc)}
+#docTabs .tab-close {flex:none;width:25px;min-height:26px;color:var(--dim)}
+#docTabs .tab-close .ic {width:15px;height:15px}
+#docTabs :focus-visible {outline-offset:-2px}
+#docTabs .doc-tab:has([aria-current]) {flex-shrink:0}
+#app>header #newTab {color:var(--dim);flex:none}
+#readerRow {
+  display:flex;flex:1 0 100%;align-items:center;flex-wrap:wrap;justify-content:space-between;
+  border-top:1px solid var(--rule);gap:4px 8px;padding-block:4px;color:var(--ink)
+}
+#readerRow>div {display:flex;align-items:center;gap:3px;max-width:100%}
+#readerRow>div:not(:has(button:not([hidden]))) {display:none}
+#readerRow #readerEditions:not(:has(> :not([hidden]))) {display:none}
+#readerRow #annotationSlot {margin-inline:auto}
+#readerRow #readerActions {flex-wrap:wrap}
+#readerRow #annotationTools {display:flex;align-items:center;max-width:100%;border-radius:10px;background:var(--hov);padding:2px}
+.mapping #readerRow #annotationTools {display:none}
+#app #readerRow #annotationButtons .tl1 {width:auto;padding-inline:9px}
+#app #readerRow #annotationButtons .tl1 span {display:inline}
+#readerRow .annotation-row {flex-wrap:wrap;justify-content:center}
+#readerRow #annotationButtons {flex-wrap:wrap;justify-content:center}
+#readerRow #pens {position:static;translate:none;border:0;box-shadow:none;flex-wrap:wrap;padding:4px 8px;gap:10px;background:transparent}
+/* A momentary H-drag must not move the page between pointer down and up. */
+#readerRow #pens.held {display:none}
+#readerRow #pens .dot {width:20px;height:20px}
+#readerRow #pens button:last-child {padding:0 4px;min-height:26px}
+#readerRow #pens .ic {width:15px}
+#readerRow #readerEditions {flex-wrap:wrap}
+#readerRow #bLang {min-width:0}
+#readerRow #readerPages {gap:6px}
+#readerRow #zoom {align-items:center}
+#app>header #readerRow #pager {margin-inline:0}
+#app>header #readerRow #pager .sq {display:inline-flex}
+#app>header #readerRow #bFind:not([hidden]) {display:inline-flex}
+#app>header #readerRow #bNote:not([hidden]) {display:inline-flex}
+@media(max-width:1320px){
+  #app #readerRow #annotationButtons .tl1 {width:34px;padding:0}
+  #readerRow #annotationButtons .tl1 span {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #app>header #readerRow :is(#rdOpen,#bookOpen) span {display:none}
+  #app>header #readerRow :is(#rdOpen,#bookOpen) {padding:0 6px}
+}
+@media(min-width:621px){
+  #app>header:has(#readerRow) .hl #bOpen {font-size:14px;gap:6px;padding:0 10px;width:auto}
+}
+@media(max-width:1190px){
+  #app>header #readerRow #globalTools #rkOpen.combined span:not(#rkCount) {display:none}
+}
+@media(max-width:980px){
+  #app>header.rk-more #readerRow {justify-content:flex-start}
+  #app>header.rk-more #readerPages {flex-wrap:wrap}
+  #app>header:not(.rk-more) #readerRow #readerActions :is(#bookOpen,#noText) {display:none}
+  #readerRow #readerEditions #eds {max-width:100%;overflow:auto}
+  #readerRow #readerPages #pg {gap:3px}
+  #app>header:not(.rk-more) #readerRow #annotationSlot {margin:0 auto}
+  #app>header #rkMore {padding-inline:6px}
+}
+@media(max-width:819px){
+  #newWindow span {display:none}
+  #app>header:not(.rk-more) #readerRow #readerActions :is(#bMap,#bPic) {display:none}
+  #app>header:not(.rk-more) #readerRow #readerEditions :is(#eds,#bWhy,#bNote) {display:none}
+  #app>header:has(#readerRow)>.hr {gap:0}
+  #app>header #rkOpen.combined span:not(#rkCount),#app>header #rkOpen.combined .ic:last-child {display:none}
+  #app>header #rkOpen.combined {margin-left:0}
+  #app>header #newWindow.sq {padding:0 5px}
+  #app>header:not(.rk-more) #readerRow #bFind:not([hidden]) {display:none}
+  #readerRow #globalTools {margin-left:auto}
+}
+@media(max-width:620px){
+  #docTabs .doc-tab {min-width:80px;flex-basis:130px;padding-inline:2px}
+  #docTabs .doc-tab:has([aria-current]) {flex-basis:120px}
+  #docTabs .doc-tab:only-child {flex:1;min-width:0}
+  #app>header:has(#readerRow)>.hl {flex-basis:100%}
+  #app>header:has(#readerRow)>.hr {margin-left:0;flex:1 1 100%;justify-content:flex-start}
+  #app>header:has(#readerRow) #bSet {margin-left:auto}
+  #app>header #rkOpen.combined span:not(#rkCount) {display:inline}
+  #app>header #readerRow {gap:3px}
+  #app>header:not(.rk-more) #readerRow #pager .sq {display:none}
+  #app>header:not(.rk-more) #readerRow #readerEditions {display:none}
+  #app>header:not(.rk-more) #readerRow #readerActions {display:none}
+  #app>header:not(.rk-more) #readerRow #rkMore {font-size:0;gap:0;padding-inline:4px}
+  #app>header:not(.rk-more) #readerRow #rkMore::before {content:'•••';font-size:13px;letter-spacing:1px}
+  #app #readerRow #annotationButtons .tl1 {width:31px}
+  #readerRow #annotationButtons {padding-right:2px;margin-right:0}
+  #readerRow #annotationTools .sq {width:29px}
+  #readerRow #pens {justify-content:center}
+}
+@media(max-width:370px){
+  #app>header #rkOpen.combined span:not(#rkCount) {display:none}
+}

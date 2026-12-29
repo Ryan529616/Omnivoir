@@ -4,6 +4,8 @@ import { api, stream } from './api.js';
 import { md, plain } from './md.js';
 import { esc, icon, stepsHtml, askHtml, didHtml, toolNow, modelName, fitTex } from './render.js';
 import { begin, hear } from './desk-job.js';
+import { offerLesson } from './teach.js';
+import { lessonReference } from './lesson-reference.js';
 
 const $ = i => document.getElementById(i), FEW = 4, LAST = 6; // of what was asked before and of the steps of a long piece of work, how many are in view
 const EDS = { textbook: '課本版', paper: '論文版', slides: '投影片版', base: '底稿' };
@@ -17,6 +19,49 @@ export function setupDesk(o) {
   const root = $('desk'), log = $('dlog'), box = $('dq'), form = $('dask'), old = $('dold');
   const talks = new Map(); let now = null, past = [], all = false, follows = true, drawn = 0, later = 0;
   const me = { shown, open, anew: () => { show(null); box.focus({ preventScroll: true }); refresh(); }, fresh: composer, say, get busy() { return [...talks.values()].some(t => t.job); } };
+
+  const en=document.documentElement.lang.startsWith('en'), word=(zh,english)=>en?english:zh;
+  const target=document.createElement('section');
+  target.id='lessonTarget';target.hidden=true;
+  const caption=document.createElement('strong'), notice=document.createElement('small'), exit=document.createElement('button');
+  exit.type='button';exit.className='ln';exit.textContent=word('退出編教材','Exit lesson mode');
+  exit.onclick=()=>me.anew();
+  target.append(caption,exit,notice);
+  const evidence=lessonReference(target,box,word,o.toast);
+  $('dhi').after(target);
+  const valid=t=>{
+    if (!t?.workspace) return true;
+    const current=o.workspace?.();
+    return !!o.canTeach() && current?.id===t.workspace.id && current.name===t.workspace.name;
+  };
+  const scopeWarning=word('請回到原工作區並使用一般問答，或退出編教材。','Return to the selected workspace in standard mode, or exit lesson mode.');
+  const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const options=document.createElement('div'), author=document.createElement('button');
+  options.id='deskOptions';form.append(options);
+  author.type='button';author.dataset.author='';options.append(author);
+  author.onclick=()=>{
+    const workspace=o.workspace?.();
+    if (!workspace) return;
+    if (!o.canTeach()) return o.toast(word('請先切回一般問答並停用其他專案來源。','Return to standard mode and turn off other project sources first.'));
+    show({id:newId(),workspace,turns:[]});
+    box.focus({preventScroll:true});
+  };
+  me.workspaceChanged=current=>{
+    if (now?.workspace && (now.workspace.id!==current?.id || now.workspace.name!==current?.name)) show(null);
+    else updateDestination();
+  };
+  function updateDestination(){
+    const ws=o.workspace?.();
+    author.hidden=!ws||!!now?.workspace;
+    if (author.hidden) return;
+    const label=word(`在「${ws.name}」編教材`,`Create a lesson in “${ws.name}”`);
+    author.title=word('另開教材對話，一般對話的草稿會保留。','Start a separate lesson chat. Your current draft stays here.');
+    if (author.textContent!==label) author.innerHTML=icon('shelf')+'<span>'+esc(label)+'</span>';
+  }
+  function saveDraft(){
+    if (now?.workspace) now.localDraft=box.value;
+    else o.draft.set(box.value);
+  }
 
   /* ---------- what is on screen ---------- */
   function lessonHtml(l) {
@@ -57,8 +102,18 @@ export function setupDesk(o) {
   log.addEventListener('scroll', () => { follows = log.scrollHeight - log.scrollTop - log.clientHeight < 60; }, { passive: true });
   setInterval(() => { for (const e of root.querySelectorAll('.since')) e.textContent = span(Date.now() - e.dataset.t0); }, 1000);
   function composer() {
+    updateDestination();
+    target.hidden=!now?.workspace;
+    if (!target.hidden) {
+      caption.textContent=word('教材工作區 · ','Lesson workspace · ')+now.workspace.name;
+      notice.textContent=word('Agent 可查閱此處由它編寫的教材，不附最近檔案與作答。保存前可預覽章節。','The agent can inspect lessons created here. No recent files or attempts. Review the outline before saving.');
+    }
     const j = now?.job, full = !!box.value.trim(), act = j && !full ? '停止' : j ? '排在後面' : '送出'; $('dgo').innerHTML = icon(j && !full ? 'stop' : 'send') + `<span class="vh">${act}</span>`; $('dgo').title = act;
-    box.placeholder = j ? '先寫下一件事，會排在後面' : now?.turns.length ? '接著說' : o.hint; $('dnote').hidden = !o.quiet();
+    box.placeholder = j && now.workspace ? word('正在編教材，完成後可要求修改某一節','Preparing a lesson. You can revise a section when it is ready.') :
+      j ? '先寫下一件事，會排在後面' : now?.turns.length ? '接著說' : now?.workspace ? word('想學什麼？例如「用圖解釋二次函數的區間最值，再讓我練一題」','Describe a topic or a section to revise…') : o.hint; $('dnote').hidden = !o.quiet();
+    if(now?.workspace && j){ $('dgo').title = word('停止','Stop'); $('dgo').innerHTML=icon('stop'); $('dgo').ariaLabel=$('dgo').title; }
+    else $('dgo').removeAttribute('aria-label');
+    $('lessonEvidence').hidden=!!j;
   }
   function grow() { if (!box.offsetParent) return; box.style.height = 'auto'; box.style.height = box.scrollHeight + 2 + 'px'; }
 
@@ -66,11 +121,30 @@ export function setupDesk(o) {
   function say(text) { show(null); box.value = [box.value.trim(), text].filter(Boolean).join('\n'); o.draft.set(box.value); composer(); grow(); box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); refresh(); }
 
   /* ---------- a conversation ---------- */
-  const show = t => { now = t; follows = true; paint(); log.scrollTop = 1e7; };
+  const show = t => {
+    if (t!==now && now?.workspace) {
+      // An offer cannot follow the reader into a different project or conversation.
+      const offer=log.querySelector('.teach-offer[data-offer]');
+      if (offer && !offer.querySelector('.pri')?.disabled)
+        void api('teaching/respond',{offer:offer.dataset.offer,action:'decline'}).catch(()=>{});
+    }
+    if (t!==now) evidence.reset();
+    if (t?.workspace || now?.workspace) {
+      saveDraft();
+      box.value = t?.workspace ? t.localDraft || '' : o.draft.get();
+    }
+    now = t; follows = true; paint(); log.scrollTop = 1e7; };
   /** What waits behind the running answer: what the server knows of, and what is still on its way there. */
   const lined = t => { const known = [t.job.q, ...t.job.wait]; return [...t.job.wait, ...(t.sent || []).filter(q => { const i = known.indexOf(q); if (i >= 0) known.splice(i, 1); return i < 0; })]; };
   /** One line of a running answer. Those of a conversation that is not on screen are kept as well. */
   function take(t, j) {
+    if(j.teaching) {
+      const target=log.querySelector('.job');
+      if(!target||!inView(t)||!valid(t))return void api('teaching/respond',{offer:j.teaching.offer,action:'decline'}).catch(()=>{});
+      offerLesson(target,j.teaching,o,()=>inView(t)&&target.isConnected&&valid(t));
+      log.scrollTop=1e7;return;
+    }
+    if(j.teachingClosed){log.querySelector('[data-offer="'+CSS.escape(j.teachingClosed)+'"]')?.remove();return;}
     if (j.talk) return ended(t, j.talk); if (j.turn) { t.turns.push(j.turn); return told(t, j.turn); }
     if (!t.job) t.job = begin('', '', ''); hear(t.job, j); if (j.job) t.job.t0 = Date.parse(j.job.at); if (j.job || j.wait) t.job.wait = lined(t);
     if (j.ask) { o.flag('要你允許'); if (!inView(t)) o.toast(`${o.who(t.job.model)} 要你允許才能繼續。`, '去看', () => goTo(t)); }
@@ -80,7 +154,7 @@ export function setupDesk(o) {
   /** An answer is there. Whoever reads something else meanwhile hears of it, and gets to the new lesson at once. */
   function told(t, turn) {
     const l = turn.lessons?.[0], good = !turn.stopped; if (turn.lessons?.length) o.made(); if (turn.stopped === 'you') return; const name = l?.title?.zh || l?.id;
-    o.flag(good ? (l ? `教材好了：${name}` : '答好了') : '沒有做完'); if (inView(t)) return;
+    o.flag(good ? (l ? `教材好了：${name}` : '答好了') : '沒有做完'); if (inView(t)||good&&l&&!l.errors&&o.reading?.(l.id)) return;
     if (good && l) o.toast(l.errors ? `「${name}」寫好了，還有 ${l.errors} 處沒通過檢查。` : `「${name}」寫好了。`, '打開', () => o.lesson(l.id, Object.keys(EDS).find(k => l.kinds[k] !== undefined) || 'base')); else o.toast(good ? '首頁的對話答好了。' : '首頁交代的事沒有做完。', '去看', () => goTo(t));
   }
   function ended(t, talk) {
@@ -91,38 +165,48 @@ export function setupDesk(o) {
   async function listen(t, path, body, back) {
     let heard = false, go, end; t.begun = new Promise(ok => { go = ok; }); t.over = new Promise(ok => { end = ok; }); o.changed();
     try { await stream(path, typeof body === 'function' ? await body() : body, undefined, j => { heard = true; take(t, j); go(); }); if (t.job) throw new Error('回答中斷了。'); }
-    catch (e) { t.job = null; if (!heard && back) { if (now === t && !box.value) { box.value = back; grow(); } if (!t.turns.length) { talks.delete(t.id); if (now === t) now = null; } o.toast(e.message); } else t.err = e.message; if (now === t || !now) paint(); o.changed(); o.ended(); }
+    catch (e) { t.job = null; if (!heard && back) { if (now === t && !box.value) { box.value = back; grow(); } if (!t.turns.length && !t.workspace) { talks.delete(t.id); if (now === t) now = null; } o.toast(e.message); } else t.err = e.message; if (now === t || !now) paint(); o.changed(); o.ended(); }
     finally { go(); end(); }
   }
   async function send(q) {
-    q = q.trim(); if (!q) return; const t = now || { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), turns: [] }; now = t; talks.set(t.id, t); follows = true; t.err = '';
+    if (!valid(now)) return o.toast(scopeWarning);
+    q = q.trim(); if (!q) return; const t = now || { id:newId(), turns: [] }; now = t; talks.set(t.id, t); follows = true; t.err = '';
     if (t.job) return behind(t, q);
     const model = o.model(); t.job = Object.assign(begin(q, new Date().toISOString(), model), { t0: Date.now() }); paint(); log.scrollTop = 1e7;
-    return listen(t, 'desk/ask', async () => ({ id: t.id, question: q, model, near: await o.near() }), q);
+    const reference = t.workspace ? evidence.take() : undefined;
+    return listen(t, 'desk/ask', async () => ({ id: t.id, question: q, model, teach:o.canTeach(), workspace:t.workspace, reference, near:t.workspace?[]:await o.near() }), q);
   }
   /** Said while the agent is at work. It is sent only once the server has what was said before, so that the order stays; should that have been answered meanwhile, it begins at once. */
   async function behind(t, q) {
-    t.job.wait = [...t.job.wait, q]; t.sent = [...(t.sent || []), q]; paint(); log.scrollTop = 1e7; const back = () => { box.value = [box.value.trim(), q].filter(Boolean).join('\n'); o.draft.set(box.value); composer(); grow(); }, before = t.begun, model = o.model(); let go; t.begun = new Promise(ok => { go = ok; });
-    try { await before; if (t.job) { const over = t.over; if ((await api('desk/more', { id: t.id, question: q, model })).began) { await over; t.job = Object.assign(begin(q, '', model), { t0: Date.now() }); listen(t, 'desk/follow', { id: t.id }); if (now === t) paint(); } } else if (now === t) send(q); else back(); }
+    t.job.wait = [...t.job.wait, q]; t.sent = [...(t.sent || []), q]; paint(); log.scrollTop = 1e7; const back = () => { box.value = [box.value.trim(), q].filter(Boolean).join('\n'); saveDraft(); composer(); grow(); }, before = t.begun, model = o.model(); let go; t.begun = new Promise(ok => { go = ok; });
+    try { await before; if (t.job) { const over = t.over; if ((await api('desk/more', { id:t.id, question:q, model, workspace:t.workspace, teach:o.canTeach() })).began) { await over; t.job = Object.assign(begin(q, '', model), { t0: Date.now() }); listen(t, 'desk/follow', { id: t.id }); if (now === t) paint(); } } else if (now === t) send(q); else back(); }
     catch (e) { o.toast(e.message); if (t.job) { t.job.wait = t.job.wait.filter(x => x !== q); if (now === t) paint(); } back(); }
     finally { t.sent.splice(t.sent.indexOf(q), 1); go(); }
   }
   async function open(id) {
     let t = talks.get(id); if (t && !t.err) return show(t);
-    try { const { talk } = await api('desk/open', { id }); t = { id, turns: talk.turns }; talks.set(id, t); if (talk.running) { t.job = Object.assign(begin(talk.turns.at(-1)?.question || '', '', o.model()), { t0: Date.now() }); listen(t, 'desk/follow', { id }); } show(t); } catch (e) { o.toast(e.message); refresh(); }
+    try { const { talk } = await api('desk/open', { id }); t = { id, turns: talk.turns, workspace:talk.workspace }; talks.set(id, t); if (talk.running) { t.job = Object.assign(begin(talk.turns.at(-1)?.question || '', '', o.model()), { t0: Date.now() }); listen(t, 'desk/follow', { id }); } show(t); } catch (e) { o.toast(e.message); refresh(); }
   }
   async function refresh() { try { past = (await api('desk')).list; } catch { return; } if (!root.classList.contains('on')) old.innerHTML = pastHtml(); }
   let first = true;
   /** The start page comes into view. What still runs from before the page was loaded is listened to again. */
   async function shown() {
     composer(); grow(); if ([document.body, $('bHome')].includes(document.activeElement)) box.focus({ preventScroll: true }); await refresh(); if (!first) return; first = false;
-    for (const x of past.filter(t => t.running && !talks.has(t.id))) { const t = { id: x.id, turns: [] }; talks.set(x.id, t); try { t.turns = (await api('desk/open', { id: x.id })).talk.turns; } catch { continue; } t.job = Object.assign(begin('', '', o.model()), { t0: Date.now() }); listen(t, 'desk/follow', { id: x.id }); if (!now) show(t); }
+    for (const x of past.filter(t => t.running && !talks.has(t.id))) { const t = { id: x.id, turns: [] }; talks.set(x.id, t); try { const {talk}=await api('desk/open',{id:x.id}); t.turns=talk.turns; t.workspace=talk.workspace; } catch { continue; } t.job = Object.assign(begin('', '', o.model()), { t0: Date.now() }); listen(t, 'desk/follow', { id: x.id }); if (!now) show(t); }
   }
 
   /* ---------- pressing ---------- */
-  form.onsubmit = e => { e.preventDefault(); const q = box.value; if (!q.trim()) { if (now?.job) api('desk/stop', { id: now.id }).catch(x => o.toast(x.message)); return; } box.value = ''; grow(); o.draft.set(''); send(q); };
-  box.oninput = () => { grow(); composer(); o.draft.set(box.value); };
-  box.onkeydown = e => { if (o.enters(e)) { e.preventDefault(); if (box.value.trim()) form.requestSubmit(); } };
+  form.onsubmit = e => {
+    e.preventDefault(); const q = box.value;
+    if (!q.trim() || now?.workspace && now.job) {
+      if (now?.job) api('desk/stop', { id: now.id }).catch(x => o.toast(x.message)); return;
+    }
+    if(!valid(now))return o.toast(scopeWarning);
+    if(now?.workspace && evidence.pending)return o.toast(word('請附上一條依據或移除專案檔。','Choose a record or remove the pack first.'));
+    box.value = ''; grow(); saveDraft(); send(q);
+  };
+  box.oninput = () => { grow(); composer(); saveDraft(); };
+  box.onkeydown = e => { if (o.enters(e)) { e.preventDefault(); if (box.value.trim() && !(now?.workspace && now.job)) form.requestSubmit(); } };
   root.addEventListener('click', async e => {
     const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
     if (d.allow) { for (const x of b.parentElement.children) x.disabled = true; try { await api('allow', { id: d.id, answer: d.allow }); } catch (x) { o.toast(x.message); } return; }

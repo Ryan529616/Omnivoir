@@ -1,7 +1,7 @@
 // A lesson as a document of the reader. Its pages are text instead of pictures, laid out here at a fixed width and only scaled afterwards,
 // so selecting, marking, asking, finding and citing work on them as on the pages of a PDF, and zooming never moves a line.
 import { esc, icon, math } from './render.js';
-import { KINDS, FACTS, SOURCES, PARTS, context, without, fill, label, many, uses, sourcesOf, figText, show } from './lesson-core.js';
+import { KINDS, FACTS, SOURCES, PARTS, context, without, fill, label, many, uses, figsOf, sourcesOf, figText, show } from './lesson-core.js';
 import { plot } from './plot.js';
 import { listeningPages } from './listening.js';
 import { dayOf } from './lang.js';
@@ -77,7 +77,7 @@ export async function lessonDoc(data, set, io) {
   const listHtml = b => `<ul>${many(b.items).map((x, i) => `<li>${T(b.id, i, l => x[l], 'span')}</li>`).join('')}</ul>`;
   const askBtn = k => `<button type="button" class="x af" data-askfig="${esc(k)}" title="問這張圖">${icon('ask')}</button>`;
   function figure(b, W, o = {}) {
-    const f = data.base.figs?.[b.fig], e = el('', `<div class="drw"></div><figcaption><span class="cl x">${label('fig', cx.no.get('fig:' + b.fig) || '', main())}</span>${T(b.id, 0, l => b[l], 'span', 'ca')}</figcaption>${askBtn(b.fig)}`, 'figure');
+    const f = data.base.figs?.[b.fig], e = el('', `<div class="drw"></div><figcaption><span class="cl x">${label('fig', cx.no.get('fig:' + b.fig) || '', main())}</span>${T(b.id, o.part ?? 0, l => b[l], 'span', 'ca')}</figcaption>${askBtn(b.fig)}`, 'figure');
     e.dataset.fig = b.fig; e.firstChild.append(drawn(b.fig, f, W, o)); return e;
   }
   /** The figure itself, for a given width. `H` is the height of a plot, or the most a picture may take. */
@@ -107,7 +107,25 @@ export async function lessonDoc(data, set, io) {
   /* ---- textbook ---- */
   const sheet = (cls, w, title = '') => { const s = { el: el('leaf ' + cls), w, h: 0, title }; s.el.dataset.lang = set.lang; s.el.style.width = w + 'px'; lay.append(s.el); sheets.push(s); return s; };
   const row = (b, left, body, right = '') => { const e = el(`row r-${b.t}`, `<div class="gl x">${left}</div><div class="bd"></div><div class="sd x">${right}</div>`); e.dataset.b = b.id; const at = e.children[1]; if (typeof body === 'string') at.innerHTML = body; else at.append(body); return e; };
-  const answer = b => { const on = opened.has(b.id); return `<button type="button" class="x ln ans" data-ans="${esc(b.id)}" aria-expanded="${on}">${on ? '收起答案' : '看答案'}</button><div class="an1"${on ? '' : ' hidden'}>${T(b.id, 'a', l => b['a' + l])}</div>`; };
+  const qFigs = (b, part) => figsOf(b, part).map(g => { const e = figure({ id: b.id, fig: g.fig, zh: g.zh, en: g.en }, MAIN, { part: g.part + g.idx }); e.classList.add('qfig'); return e; });
+  function question(b) {
+    const box = document.createDocumentFragment(), head = el('', T(b.id, 0, l => b[l]));
+    while (head.firstChild) box.append(head.firstChild);
+    for (const f of qFigs(b, 'q')) box.append(f);
+    const on = !!set.open || opened.has(b.id), btn = el('x ln ans', on ? '收起答案' : '看答案', 'button');
+    btn.type = 'button'; btn.dataset.ans = b.id; btn.setAttribute('aria-expanded', on);
+    const ans = el('an1', T(b.id, 'a', l => b['a' + l])); ans.hidden = !on;
+    for (const f of qFigs(b, 'a')) ans.append(f);
+    if(!set.open){
+      const discuss=el('x ln ans',word('問這題','Discuss'),'button');
+      discuss.type='button';discuss.dataset.exercise=b.id;discuss.setAttribute('aria-controls','q');
+      discuss.title=word('在右欄討論，只引用題幹','Discuss the question in chat without its solution');
+      const practice=el('x ln ans',word('試著回答','Try it'),'button');
+      practice.type='button';practice.dataset.practice=b.id;practice.setAttribute('aria-expanded','false');
+      box.append(discuss,practice);
+    }
+    box.append(btn, ans); return box;
+  }
   function textbook() {
     let s = null, no = 0;
     for (const b of blocks) {
@@ -115,7 +133,7 @@ export async function lessonDoc(data, set, io) {
       const side = PROSE.has(b.t) || b.t === 'fig' || b.t === 'eq' ? chips(b) || (PROSE.has(b.t) ? `<span class="sc">${word('解說', 'Explanation')}</span>` : '') : '';
       s.el.append(b.t === 'h' ? row(b, String(++no), T(b.id, 0, l => b[l], 'h2')) : b.t === 'eq' ? row(b, '', eqHtml(b), side) : b.t === 'fig' ? row(b, '', figure(b, MAIN), side)
         : b.t === 'list' ? row(b, '', listHtml(b), side) : b.t === 'table' ? row(b, label('table', cx.no.get('table:' + b.id), main()), tableHtml(b), side)
-          : b.t === 'ex' ? row(b, label('ex', cx.no.get('ex:' + b.id), main()), T(b.id, 0, l => b[l]), side) : b.t === 'q' ? row(b, label('q', cx.no.get('q:' + b.id), main()), T(b.id, 0, l => b[l]) + answer(b), side)
+          : b.t === 'ex' ? row(b, label('ex', cx.no.get('ex:' + b.id), main()), T(b.id, 0, l => b[l]), side) : b.t === 'q' ? row(b, label('q', cx.no.get('q:' + b.id), main()), question(b), side)
             : row(b, b.t === 'key' ? word('重點', 'Key') : b.t === 'care' ? word('小心', 'Careful') : '', T(b.id, 0, l => b[l]), side));
     }
   }
@@ -211,7 +229,7 @@ export async function lessonDoc(data, set, io) {
     ({ textbook, paper, slides, base: sheetOfFacts })[set.kind]();
     releaseListening = set.kind === 'textbook' && ed?.listening ? listeningPages(sheets, ed, set.lang) : null;
     // what the sheet says differently since this edition was written
-    const late = new Set((data.behind?.[set.kind]?.changed || []).map(k => k.slice(2))); if (late.size) for (const b of blocks) if ([...uses(b), b.fig].some(k => late.has(k))) for (const s of sheets) for (const e of s.el.querySelectorAll(`[data-b="${CSS.escape(b.id)}"]`)) e.dataset.late = '';
+    const late = new Set((data.behind?.[set.kind]?.changed || []).map(k => k.slice(2))); if (late.size) for (const b of blocks) if ([...uses(b), ...figsOf(b).map(g => g.fig)].some(k => late.has(k))) for (const s of sheets) for (const e of s.el.querySelectorAll(`[data-b="${CSS.escape(b.id)}"]`)) e.dataset.late = '';
     for (const s of sheets) { for (const e of s.el.querySelectorAll('.tb .eq, .tb .r-feq')) shrink(e); size(s); }
   }
   const size = s => { if (s.el.classList.contains('pp')) return; s.h = Math.ceil(s.el.offsetHeight); s.t = null; };
@@ -224,8 +242,8 @@ export async function lessonDoc(data, set, io) {
     inDoc(s, () => {
       const box = frame(s), put = (t, c, eol, xs) => items.push({ s: t, box: box(c), eol, ...(xs && { xs: xs.map(x => box({ left: x, right: x, top: 0, bottom: 0 })[0]) }) });
       for (const h of s.el.querySelectorAll('[data-t], figure[data-fig]')) {
-        if (h.nodeName === 'FIGURE') { put(`（${label('fig', cx.no.get('fig:' + h.dataset.fig) || '', main())}${figText(data.base.figs?.[h.dataset.fig], main())}）`, h.querySelector('.drw').getBoundingClientRect(), true); items.at(-1).aside = true; continue; } // said for the model, not written on the page
         if (!h.offsetParent) continue;
+        if (h.nodeName === 'FIGURE') { put(`（${label('fig', cx.no.get('fig:' + h.dataset.fig) || '', main())}${figText(data.base.figs?.[h.dataset.fig], main())}）`, h.querySelector('.drw').getBoundingClientRect(), true); items.at(-1).aside = true; continue; } // said for the model, not written on the page
         for (const p of pieces(h)) {
           if (p.tex !== undefined) { put(`$${p.tex}$`, p.n.querySelector('.katex-html').getBoundingClientRect(), false); continue; }
           let a = 0, y = null, last = null, xs = []; for (let i = 0; i < p.s.length; i++) { const c = [...spanOf(p, i, i + 1).getClientRects()].at(-1); if (!c) continue; if (y !== null && Math.abs(c.top - y) > 4) { put(p.s.slice(a, i), last, false, xs); a = i; last = null; xs = []; } if (!xs.length) xs.push(c.left); xs.push(c.right); y = c.top; last = last ? { left: Math.min(last.left, c.left), right: Math.max(last.right, c.right), top: last.top, bottom: last.bottom } : c; }
@@ -300,17 +318,28 @@ export async function lessonDoc(data, set, io) {
     /** The facts told around a block, the nearest first: what follows, then what came before. Another edition may tell only some of them. */
     around(id) { const i = blocks.findIndex(b => b.id === id); return i < 0 ? [doc.facts(id)] : [...blocks.slice(i, i + 8), ...blocks.slice(0, i).reverse(), ...blocks.slice(i + 8)].map(uses).filter(l => l.length); },
     fact: id => cx.facts.get(id) || null, sources: id => { const b = blocks.find(x => x.id === id) || (cx.facts.has(id) ? { id, use: [id] } : id.startsWith('fig-') ? { id, t: 'fig', fig: id.slice(4) } : null); return b ? sourcesOf(b, cx) : []; },
-    html: rich, blockOf: k => blocks.find(b => b.t === 'fig' && b.fig === k)?.id || null,
+    html: rich, blockOf: k => blocks.find(b => figsOf(b).some(g => g.fig === k))?.id || null,
     /** The paragraph of a page that holds these words, for a look at it from an answer. */
     said(n, q) { const flat = s => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), want = flat(q); if (!want) return ''; const said = h => pieces(h).map(p => (p.tex === undefined ? p.s : `$${p.tex}$`)).join(''); const h = [...sheets[n - 1]?.el.querySelectorAll('[data-t]') || []].find(x => flat(said(x)).includes(want)); return h ? said(h) : ''; },
     /** The block that says most of the same facts, to stay with the same subject in another edition. */
     withFacts(lists) { for (const l of lists) { const b = doc.tells(l); if (b) return b; } return null; },
     tells(list) { if (set.kind === 'base') return list.find(f => cx.facts.has(f)) || null; let best = null, most = 0; for (const b of blocks) { const k = uses(b).filter(f => list.includes(f)).length; if (k > most) { most = k; best = b.id; } } const i = blocks.findIndex(b => b.id === best); for (let j = i - 1; j >= 0 && (set.kind === 'slides' || j === i - 1); j--) if (['h', 'slide'].includes(blocks[j].t)) return blocks[j].id; return best; }, // with its heading, or its whole slide
-    toggle(id) { const on = !opened.delete(id); if (on) opened.add(id); const h = sheets.find(s => s.el.querySelector(`[data-ans="${CSS.escape(id)}"]`)), b = h.el.querySelector(`[data-ans="${CSS.escape(id)}"]`); b.setAttribute('aria-expanded', on); b.textContent = on ? '收起答案' : '看答案'; b.nextElementSibling.hidden = !on; const was = h.el.style.transform; h.el.style.transform = ''; size(h); h.el.style.transform = was; return sheets.indexOf(h) + 1; },
+    questionText(row,block) {
+      return [...row.querySelectorAll('[data-t]')].filter(e=>e.dataset.t.split('|')[0]===block&&
+        !e.closest('.an1,figure,.learn-step')&&e.getClientRects().length)
+        .map(h=>pieces(h).map(p=>p.tex===undefined?p.s:'$'+p.tex+'$').join('').trim()).filter(Boolean).join('\n');
+    },
+    resizeStep(id) {
+      const sheet=sheets.find(s=>s.el.querySelector('[data-exercise="'+CSS.escape(id)+'"]'));
+      if(!sheet)return 0;
+      const old=sheet.el.style.transform;sheet.el.style.transform='';size(sheet);sheet.el.style.transform=old;
+      return sheets.indexOf(sheet)+1;
+    },
+    toggle(id) { const on = !opened.delete(id); if (on) opened.add(id); const h = sheets.find(s => s.el.querySelector(`[data-ans="${CSS.escape(id)}"]`)), b = h.el.querySelector(`[data-ans="${CSS.escape(id)}"]`); b.setAttribute('aria-expanded', on); b.textContent = on ? '收起答案' : '看答案'; b.nextElementSibling.hidden = !on; if (on) wake(h.el); const was = h.el.style.transform; h.el.style.transform = ''; size(h); h.el.style.transform = was; return sheets.indexOf(h) + 1; },
     /** A figure in words with what is set on it right now. */
     figure(k) { const f = data.base.figs?.[k], e = sheets.map(s => s.el.querySelector(`figure[data-fig="${CSS.escape(k)}"]`)).find(Boolean), n = label('fig', cx.no.get('fig:' + k) || '', main()), says = e?.querySelector('.plot')?.state?.() || simSays.get(k) || ''; return `${n}：${e?.querySelector('.ca')?.textContent || f?.about?.[main()] || ''}${says ? `（現在的設定：${says}）` : ''}`; },
     drawing: (k, W, H) => drawn(k, data.base.figs?.[k], W, { H, live: false }), eq: id => cx.facts.get(id)?.tex || '',
-    caption: k => { const b = blocks.find(x => x.t === 'fig' && x.fig === k); return b ? rich(b[main()], main()) : ''; }, label: k => { const [a, b] = k.split(':'); return label(a, cx.no.get(k) || '', main()) + (b ? '' : ''); }, goal: k => cx.at.get(k),
+    caption: k => { for (const b of blocks) { const g = figsOf(b).find(x => x.fig === k); if (g) return g[main()] ? rich(g[main()], main()) : ''; } return ''; }, label: k => { const [a, b] = k.split(':'); return label(a, cx.no.get(k) || '', main()) + (b ? '' : ''); }, goal: k => cx.at.get(k),
     async retheme() { for (const [k] of art) { await paintArt(k); for (const s of sheets) for (const i of s.el.querySelectorAll(`[data-art="${CSS.escape(k)}"]`)) i.src = art.get(k).url; } const h = '#' + encodeURIComponent(JSON.stringify(colours())); for (const s of sheets) for (const i of s.el.querySelectorAll('iframe')) i.src = i.src.replace(/#.*$/, h); },
     close() { if (closed) return; closed = true; releaseListening?.(); removeEventListener('message', heard); for (const a of art.values()) URL.revokeObjectURL(a.url); lay.remove(); },
     /** All pages one below the other at their real size, for pictures of them. */

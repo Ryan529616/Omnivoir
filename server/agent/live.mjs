@@ -50,7 +50,7 @@ class ClaudeLive {
   constructor(o) {
     this.id = o.resume || randomUUID(); this.mode = MODES[level('claude')]; this.n = 0;
     this.talk = new Talk(claudeExe(), [...config.claudeArgs, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
-      '--permission-mode', this.mode, '--permission-prompt-tool', 'stdio', '--permission-prompts', 'host', '--disallowedTools', 'AskUserQuestion', '--model', o.model, ...(o.effort ? ['--effort', o.effort] : []), '--append-system-prompt', o.system,
+      '--permission-mode', this.mode, '--permission-prompt-tool', 'stdio', '--permission-prompts', 'host', '--disallowedTools', 'AskUserQuestion', '--model', o.model, ...(o.effort ? ['--effort', o.effort] : []), ...(o.study?.claude || []), '--append-system-prompt', o.system,
       ...(o.schema ? ['--json-schema', JSON.stringify(o.schema)] : []), ...(o.keep ? (o.resume ? ['--resume', this.id] : ['--session-id', this.id, '--name', o.name]) : ['--no-session-persistence'])], claudeEnv(), o.cwd, CLAUDE);
   }
   /** Follows the menu while the process runs. Should it refuse, it goes on asking, which is the safe side. */
@@ -87,7 +87,7 @@ class ClaudeLive {
 
 class CodexLive {
   who = 'ChatGPT';
-  constructor(o) { this.o = o; this.n = 0; this.calls = new Map(); this.talk = new Talk(codexExe(), [...config.codexArgs, 'app-server'], codexEnv(), o.cwd, CODEX); }
+  constructor(o) { this.o = o; this.n = 0; this.calls = new Map(); this.talk = new Talk(codexExe(), [...config.codexArgs, 'app-server', ...(o.study?.codex || [])], codexEnv(), o.cwd, CODEX); }
   call(method, params) { const id = ++this.n; return new Promise((ok, no) => { this.calls.set(id, [ok, no]); this.talk.send({ id, method, params }); }); }
   /** Handshake once, then the conversation: a new one, or the earlier one again. */
   async begin() {
@@ -146,7 +146,7 @@ class GeminiLive {
   }
   /** Handshake once, then the conversation: a new one, or the earlier one again. */
   async begin() {
-    const { o, acp } = this, s = await acp.open({ cwd: o.cwd, resume: o.resume, rules: o.system + (o.schema ? tell().json(o.schema) : '') }).catch(e => { throw o.resume && e.code === 'failed' ? new AgentError('resume', GEMINI.failed, e.detail) : e; });
+    const { o, acp } = this, s = await acp.open({ cwd: o.cwd, resume: o.resume, mcpServers: o.study?.acp, rules: o.system + (o.schema ? tell().json(o.schema) : '') }).catch(e => { throw o.resume && e.code === 'failed' ? new AgentError('resume', GEMINI.failed, e.detail) : e; });
     this.modes = (s.modes?.availableModes || []).map(m => m.id); if (o.model) await acp.set('model', o.model); if (o.effort) await acp.set('thought_level', o.effort);
     await this.toLevel(); this.id = acp.id;
   }
@@ -201,10 +201,20 @@ process.on('exit', () => { for (const { agent } of lives.values()) agent.talk.p.
  * @param {(info:{tool:string,why:string,detail:string,own:boolean,always:boolean}, cancelled:AbortSignal)=>Promise<'yes'|'no'|'always'>} o.onAsk
  */
 export async function runOpen(o) {
-  const t0 = Date.now(), cwd = workdir(), same = JSON.stringify([o.vendor, o.model, o.effort, cwd, o.vendor === 'codex' && settings().codexAsk === 'ask']);
+  const t0 = Date.now(), cwd = workdir(), ask = o.vendor === 'codex' && settings().codexAsk === 'ask';
+  let study = null;
+  if (!o.schema && !o.isolated && !o.quick && !o.hush) {
+    if (o.teaching) {
+      const t=o.teaching;
+      if (!study) study=t;
+      else study={codex:[...study.codex,...t.codex],acp:[...study.acp,...t.acp],guide:study.guide+t.guide,
+        claude:['--mcp-config',JSON.stringify({mcpServers:{...JSON.parse(study.claude[1]).mcpServers,...JSON.parse(t.claude[1]).mcpServers}})]};
+    }
+  }
+  const same = JSON.stringify([o.vendor, o.model, o.effort, cwd, ask, study?.codex]);
   if (o.signal?.aborted) throw new AgentError('cancelled', '已停止。');
   let l = o.key && lives.get(o.key); if (l && (l.same !== same || !l.agent.talk.alive || l.agent.id !== o.resume)) { drop(o.key); l = null; }
-  const warm = !!l, turn = new Turn(o), agent = l?.agent || new KIND[o.vendor]({ ...o, cwd, keep: !!o.key && config.keepSessions });
+  const warm = !!l, turn = new Turn(o), agent = l?.agent || new KIND[o.vendor]({ ...o, cwd, study, system: o.system + (study?.guide || ''), keep: !!o.key && config.keepSessions });
   clearTimeout(l?.idle); if (o.key) lives.set(o.key, l = { agent, same });
   let paused = 0, since = 0, open = 0, stop; const h = { onAsk: async (info, c) => {
     const had = o.key && granted.get(o.key), about = `${o.vendor} ${info.sort}`; if (free(o.vendor, info) || (info.always && had?.has(about))) return 'yes';

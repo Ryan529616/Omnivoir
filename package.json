@@ -1,9 +1,9 @@
 {
   "name": "kg-reader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "A PDF reader for Windows that explains what you are reading, with your own Claude, ChatGPT or Gemini account",
+  "description": "A local document reader for Windows, macOS and Linux browsers with optional AI discussion",
   "license": "MIT",
   "engines": {
     "node": ">=22.13"
@@ -12,8 +12,12 @@
     "start": "node server/server.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/chi_tra": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "acorn": "^8.19.2",
+    "fflate": "^0.8.4",
     "katex": "^0.19.1",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   }
 }

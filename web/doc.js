@@ -3,6 +3,7 @@
 // so they stay put at any zoom and the crop is always re-rendered from the source, never taken from the screen.
 import * as pdfjs from '/vendor/pdfjs/legacy/build/pdf.min.mjs';
 import { letterHeight, splitWords, stretch } from './words.js';
+import {columnOrder,captionLabel} from './pdf-layout.js';
 import { original, read } from './pdfsave.js';
 import { slidesPdf, makeSlides } from './api.js';
 pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/legacy/build/pdf.worker.min.mjs';
@@ -58,7 +59,21 @@ async function openPdf(data, meta) {
     if (e?.name === 'PasswordException') throw new DocError('這份 PDF 有密碼保護，請先用其他軟體移除密碼再開。');
     throw new DocError('這份 PDF 打不開，檔案可能損壞或不完整。');
   }
+  // A page handle and its dimensions are cheap. Keep the expensive word
+  // geometry of the recently viewed pages separate from the text scan, so
+  // indexing a long paper doesn't evict the page currently being read.
   const cache = new Map();
+  function recent(limit) {
+    const lru=new Set();
+    return release=>{
+      lru.delete(release);lru.add(release);
+      if(lru.size>limit){
+        const old=lru.values().next().value;
+        lru.delete(old);old();
+      }
+    };
+  }
+  const reading=recent(8),scanning=recent(12);
   /** Where a link or an outline entry leads: {page, y, x} in PDF points, y and x null when not given; or null. */
   async function place(dest) {
     try {
@@ -75,16 +90,21 @@ async function openPdf(data, meta) {
     return Promise.all(flat.map(async ({ dest, ...i }) => ({ ...i, ...(dest ? await place(dest) : null) })));
   }
   return { ...meta, kind: 'pdf', pages: pdf.numPages, close: () => task.destroy(), bytes: () => pdf.getData(), title: async () => (await pdf.getMetadata()).info?.Title, place, outline,
-    page: n => { if (!cache.has(n)) cache.set(n, pdf.getPage(n).then(pdfPage)); return cache.get(n); } };
+    page: n => { if (!cache.has(n)) cache.set(n, pdf.getPage(n).then(pg=>pdfPage(pg,reading,scanning))); return cache.get(n); } };
 }
 
 /** Only ordinary web addresses are ever opened from a file. */
 function webUrl(u) { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } }
 
-function pdfPage(pg) {
+function pdfPage(pg,reading,scanning) {
   const vp = s => pg.getViewport({ scale: s * CSS_PER_PT }), one = vp(1);
   let raw = null, text = null, links = null, words = null;
-  const content = () => (raw ??= pg.getTextContent());
+  const freeText=()=>{raw=text=null;};
+  const freeDrawing=()=>{words=links=null;pg.cleanup();};
+  const content = () => {
+    scanning(freeText);
+    return raw ??= pg.getTextContent().then(c=>columnOrder(c,pg.view,pg.rotate));
+  };
   /** The text cut into words at their real places, measured on the page as drawn (`cv` at scale `s`, or drawn again when that is too small to see the gaps). */
   const exact = (cv, s) => (words ??= content().then(async c => {
     if (!c.items.some(i => i.str?.trim().includes(' '))) return c;
@@ -99,30 +119,50 @@ function pdfPage(pg) {
     w: one.width, h: one.height, toView,
     toDoc: ({ x, y, w, h }, s) => { const v = vp(s); return norm([...v.convertToPdfPoint(x, y), ...v.convertToPdfPoint(x + w, y + h)]); },
     render(cv, s) {
+      reading(freeDrawing);
       const v = vp(s), k = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS / (v.width * v.height)));
       cv.width = Math.floor(v.width * k); cv.height = Math.floor(v.height * k);
       const t = pg.render({ canvas: cv, viewport: v, transform: k === 1 ? null : [k, 0, 0, k, 0, 0] });
       return { done: t.promise, cancel: () => t.cancel() };
     },
+    renderDetail(cv,s,ratio,x,y){
+      reading(freeDrawing);
+      const task=pg.render({canvas:cv,viewport:vp(s),transform:[ratio,0,0,ratio,-x*ratio,-y*ratio],background:'#fff'});
+      return {done:task.promise,cancel:()=>task.cancel()};
+    },
     async crop(rect, long = CROP_LONG_EDGE) {
+      reading(freeDrawing);
       const r1 = toView(rect, 1), s = long / Math.max(r1.w, r1.h), r = toView(rect, s);
       const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(r.w)); cv.height = Math.max(1, Math.round(r.h));
       await pg.render({ canvas: cv, viewport: vp(s), transform: [1, 0, 0, 1, -r.x, -r.y], background: '#fff' }).promise;
       return encode(cv);
     },
     async picture() {
+      reading(freeDrawing);
       const v = vp(PAGE_LONG_EDGE / Math.max(one.width, one.height)), cv = document.createElement('canvas'); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
       await pg.render({ canvas: cv, viewport: v, background: '#fff' }).promise;
       return shot(cv);
     },
     /** The page's text as the file gives it: enough for reading and counting, places within a line are rough. */
-    text: () => (text ??= content().then(c => layout(c.items))),
+    text: () => {scanning(freeText);return text ??= content().then(c => layout(c.items));},
+    // Avoid constructing per-letter bounds and line rectangles just to
+    // collect the plain strings for whole-document questions.
+    async plainText(){
+      const c=await content();
+      let count=0,value='';
+      for(const item of c.items){
+        if(item.str===undefined)continue;
+        count+=item.str.trim().length;value+=item.str+(item.hasEOL?'\n':'');
+      }
+      return count>=8?value:'';
+    },
     /** The same text with exact places. Costs a look at the drawn page, so only for pages on screen. */
-    exact: () => exact().then(c => layout(c.items)),
+    exact: () => {reading(freeDrawing);return exact().then(c => layout(c.items));},
     /** Links on the page: {rect, url} to the web or {rect, dest} inside the file. */
     links: () => (links ??= pg.getAnnotations().then(a => a.filter(x => x.subtype === 'Link' && x.rect).map(x => ({ rect: norm(x.rect), url: webUrl(x.url), dest: x.dest })).filter(x => x.url || x.dest).slice(0, 500), () => [])),
     /** Invisible text over the page, so it can be selected and copied. Another zoom only needs another --total-scale-factor. */
     async textLayer(s, cv, drawn) {
+      reading(freeDrawing);
       const el = document.createElement('div'); el.className = 'textLayer'; el.lang = 'en'; /* the language decides which fonts "serif" means; it has to be the one words.js measures with */ el.style.setProperty('--total-scale-factor', s * CSS_PER_PT); el.scaleTo = k => el.style.setProperty('--total-scale-factor', k * CSS_PER_PT);
       const c = await exact(cv, drawn), layer = new pdfjs.TextLayer({ textContentSource: c, container: el, viewport: vp(s) }); await layer.render(); stretch(c, layer.textDivs);
       const end = document.createElement('div'); end.className = 'endOfContent'; el.append(end);
@@ -181,7 +221,6 @@ function layout(raw) {
 const join = its => its.map(i => i.s + (i.eol ? '\n' : '')).join('').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
 const mid = b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 const inside = ([x, y], r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
-const CAP = /^\s*(fig(ure)?\.?|table|tab\.|圖|表)\s*[\dA-Z]/i;
 
 /** Text sent along with a crop: inside the box, around it, the nearest caption, and the page. */
 export function boxContext(t, rect) {
@@ -189,9 +228,21 @@ export function boxContext(t, rect) {
   const wide = [rect[0] - 60, rect[1] - 48, rect[2] + 60, rect[3] + 48];
   let cap = '', best = 130;
   t.lines.forEach((l, i) => {
-    if (!CAP.test(l.s) || l.box[2] < rect[0] - 40 || l.box[0] > rect[2] + 40) return;
+    if (!captionLabel(l.s))return;
+    const overlap=Math.min(rect[2],l.box[2])-Math.max(rect[0],l.box[0]);
+    if(overlap<=0)return;
     const gap = Math.max(rect[1] - l.box[3], l.box[1] - rect[3], 0);
-    if (gap < best) { best = gap; cap = [l, ...t.lines.slice(i + 1, i + 4).filter((m, j) => l.box[1] - m.box[3] < 16 * (j + 1) && l.box[1] > m.box[1] && !CAP.test(m.s))].map(x => x.s).join(' '); }
+    const score=gap+24*(1-overlap/Math.max(1,Math.min(rect[2]-rect[0],l.box[2]-l.box[0])));
+    if(score>=best)return;
+    best=score;
+    const parts=[l],height=l.box[3]-l.box[1];
+    for(const m of t.lines.slice(i+1,i+4)){
+      const delta=parts.at(-1).box[1]-m.box[1];
+      if(delta<height*.55||delta>height*1.65||captionLabel(m.s)||
+        m.box[0]>=l.box[2]||m.box[2]<=l.box[0]||Math.abs((m.box[3]-m.box[1])-height)>.22*height)break;
+      parts.push(m);
+    }
+    cap=parts.map(p=>p.s).join(' ');
   });
   return {
     boxText: join(t.items.filter(i => inside(mid(i.box), rect))),
@@ -309,6 +360,14 @@ export function locate(t, quote) {
 /* ---------- searching ---------- */
 /* Spaces and hyphens are taken out and remembered as gaps, so a word split over two lines is still found. */
 const squeeze = (chars, add) => { let gap = ''; for (const [c, at] of chars) { if (/\s/.test(c)) { gap ||= ' '; continue; } if (HYPHEN.test(c)) { gap = '-'; continue; } for (const k of c.normalize('NFKC').toLowerCase()) { add(k, gap, at); gap = ''; } } };
+// Reject pages without a possible match before building character geometry.
+// Match squeeze's normalization *per character*, including ligatures.
+export function searchKey(text){
+  if(!/[^\x00-\x7f]/.test(text))return text.replace(/[\s-]/g,'').toLowerCase();
+  let out='';
+  for(const c of text)if(!/\s/.test(c)&&!HYPHEN.test(c))out+=c.normalize('NFKC').toLowerCase();
+  return out;
+}
 export function searchIndex(t) {
   let s = ''; const gaps = [], from = [], chars = [];
   t.items.forEach((it, i) => { if (it.aside) return; const cs = [...it.s]; cs.forEach((c, j) => chars.push([c, [i, j / cs.length, (j + 1) / cs.length]])); if (it.eol) chars.push([' ', null]); });

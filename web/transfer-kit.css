@@ -1,0 +1,33 @@
+.kg-transfer {
+  width: min(100%, 670px);
+  margin: 0 auto;
+  padding: clamp(14px, 3.5vw, 30px);
+  color: var(--ink);
+  font: 14px/1.6 var(--ui);
+  overflow-wrap: anywhere;
+}
+.kg-transfer h2 { font-size: 21px; letter-spacing: -.015em; }
+.kg-transfer p, .kg-transfer small { display: block; margin: 8px 0 14px; color: var(--dim); }
+.kg-transfer fieldset { margin: 18px 0; padding: 0; border: 0; }
+.kg-transfer fieldset label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-block: 11px;
+  border-bottom: 1px solid var(--hair);
+  cursor: pointer;
+}
+.kg-transfer input[type=checkbox] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--acc); }
+.kg-transfer fieldset small { margin: 10px 0; font-size: 13px; }
+.kg-transfer .xfer-actions, .kg-transfer .xfer-preview { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.kg-transfer .xfer-state { margin: 18px 0 8px; color: var(--acc); font-weight: 600; }
+.kg-transfer .xfer-preview :is(p,details) { flex: 0 0 100%; margin: 0; }
+.kg-transfer .xfer-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
+.kg-transfer .xfer-preview a { color: var(--acc); padding: 8px 0; text-underline-offset: 4px; }
+.kg-transfer .xfer-preview summary { color: var(--warn); cursor: pointer; }
+.kg-transfer button.pri { color: var(--on); background: var(--acc); }
+.kg-transfer fieldset button { margin-top: 8px; }
+@media (max-width: 520px) {
+  .kg-transfer .xfer-actions button { flex: 1 1 auto; }
+  .kg-transfer button { min-height: 44px; white-space: normal; }
+}

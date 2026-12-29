@@ -19,13 +19,20 @@ export const state = p => (p?.ok === true ? ['v', '已登入'] : p?.ok === false
 /** The next thing to do about one that cannot answer: install its program, or sign in. */
 export function step(v, p) {
   const h = HOW[v]; if (p?.ok !== false) return '';
+  if(has.linux){
+    const en=document.documentElement.lang.startsWith('en');
+    const message=p.code==='missing'?
+      (en?'Install the CLI on the Linux host running Reader.':'在執行 Reader 的 Linux 主機安裝命令列工具。'):
+      (en?'Sign in from the terminal on the Linux host, then check again.':'請在 Linux 主機的終端機登入，再按「再檢查一次」。');
+    return `<div class="stp"><p>${message}</p><a class="web" href="${h.more}" target="_blank" rel="noopener noreferrer">${en?'Official instructions':'官方說明'}</a></div>`;
+  }
   if (p.code !== 'missing') return `<div class="stp"><button type="button" class="ln" data-sign="${v}">登入…</button><small>會開一個視窗，再到瀏覽器裡登入。</small></div>`;
   return `<div class="stp"><p>${h.need}</p><code>${esc(h.line)}</code><button type="button" class="ln" data-get="${v}">${icon('copy')}複製指令，打開 PowerShell</button><small>在打開的視窗按右鍵貼上，再按 Enter。<a class="web" href="${h.more}" target="_blank" rel="noopener noreferrer">官方說明</a></small></div>`;
 }
 /** The card on the start page. */
-export const card = plans => `<div class="rh"><h2>先連上一個 AI</h2><button type="button" class="ln" data-check>再檢查一次</button></div>
+export const card = plans => `<div class="rh"><h2>需要解釋或翻譯時，再連上 AI</h2><button type="button" class="ln" data-check>再檢查一次</button></div>
   <p>回答的是你自己帳號裡的 AI，三家選一家就好。裝一次、登入一次，之後不用再管。</p>
-  <div class="trio">${Object.keys(VENDOR).map(v => { const [c, t] = state(plans[v]); return `<section><h3>${VENDOR[v]}<span class="tg ${c}">${t}</span></h3>${step(v, plans[v])}</section>`; }).join('')}</div>`;
+  <details id="aiSetup"><summary>設定 AI 帳號</summary><div class="trio">${Object.keys(VENDOR).map(v => { const [c, t] = state(plans[v]); return `<section><h3>${VENDOR[v]}<span class="tg ${c}">${t}</span></h3>${step(v, plans[v])}</section>`; }).join('')}</div></details>`;
 let since = 0; // when a step was last begun: for a while, coming back to the reader is a reason to look again
 export const underWay = () => Date.now() - since < 1800e3;
 /** For a click on one of the buttons above; true when it was one. */

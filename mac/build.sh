@@ -45,8 +45,14 @@ xcrun lipo -create "$@" -output "$inside/MacOS/KGReader"
 
 version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)
 cp "$root/mac/Info.plist" "$inside/Info.plist"
-plutil -replace CFBundleShortVersionString -string "$version" "$inside/Info.plist"
-plutil -replace CFBundleVersion -string "$version" "$inside/Info.plist"
+numeric=${version%%-*}
+build=$numeric
+case "$version" in
+  "$numeric"-rc.*) build="${numeric}fc${version##*.}" ;;
+esac
+plutil -replace CFBundleShortVersionString -string "$numeric" "$inside/Info.plist"
+plutil -replace CFBundleVersion -string "$build" "$inside/Info.plist"
+plutil -insert KGReaderVersion -string "$version" "$inside/Info.plist"
 
 # ---------- the icon ----------
 icons=$work/KGReader.iconset
@@ -76,6 +82,11 @@ part() {
 part pdfjs-dist package.json LICENSE legacy/build/pdf.min.mjs legacy/build/pdf.worker.min.mjs cmaps standard_fonts wasm iccs
 part katex package.json LICENSE dist/katex.mjs dist/katex.min.css dist/fonts
 part acorn package.json LICENSE dist/acorn.mjs
+part fflate package.json LICENSE esm/browser.js
+part tesseract.js package.json LICENSE.md dist/tesseract.esm.min.js dist/worker.min.js dist/worker.min.js.LICENSE.txt dist/tesseract.min.js.LICENSE.txt
+part tesseract.js-core package.json LICENSE tesseract-core-lstm.wasm.js
+part @tesseract.js-data/chi_tra package.json 4.0.0_best_int/chi_tra.traineddata.gz
+part @tesseract.js-data/eng package.json 4.0.0_best_int/eng.traineddata.gz
 # a copy that can write lessons brings the tools for it
 if [ -f "$root/tools/lesson.mjs" ]; then
   mkdir -p "$res/tools" "$res/docs"

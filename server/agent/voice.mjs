@@ -77,7 +77,7 @@ export async function voiceCheck(signal) {
 // the thread is an ordinary temporary one with every tool switched off instead:
 // features by offArgs, the user's own MCP servers by name, files by the read-only
 // sandbox. What Codex reports back is checked before any audio starts.
-async function lockedThread(rpc,lesson) {
+export async function lockedThread(rpc,lesson) {
   const cwd=os.tmpdir();
   const mine=(await rpc.call('config/read',{includeLayers:false,cwd}))?.config?.mcp_servers || {};
   const r=await rpc.call('thread/start',{ephemeral:true,cwd,sandbox:'read-only',approvalPolicy:'never',

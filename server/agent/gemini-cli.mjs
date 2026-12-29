@@ -56,9 +56,9 @@ export class Acp {
     this.talk.send({ jsonrpc: '2.0', id, result: { outcome: a ? { outcome: 'selected', optionId: yes } : a === false && no !== undefined ? { outcome: 'selected', optionId: no } : { outcome: 'cancelled' } } });
   }
   /** Opens a conversation, a new one or an earlier one again; `rules` are added to what the agent is told. */
-  async open({ cwd, resume, rules }) {
+  async open({ cwd, resume, rules, mcpServers = [] }) {
     await this.call('initialize', { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'kg-reader', title: 'KG Reader', version: '1' } });
-    const o = { cwd, mcpServers: [], ...(rules ? { _meta: { antigravity: { systemPrompt: { append: rules } } } } : {}) };
+    const o = { cwd, mcpServers, ...(rules ? { _meta: { antigravity: { systemPrompt: { append: rules } } } } : {}) };
     const s = resume ? await this.call('session/resume', { sessionId: resume, ...o }) : await this.call('session/new', o); this.id = resume || s.sessionId; return s;
   }
   set(configId, value) { return this.call('session/set_config_option', { sessionId: this.id, configId, value }); }

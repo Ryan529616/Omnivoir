@@ -17,6 +17,7 @@ export const config = {
   portTries: num(env.KGR_PORT_TRIES, 10),
   app: env.KGR_APP === '1',             // started by app/KGReader.exe, which shows the page in its own window
   openBrowser: env.KGR_NO_OPEN !== '1' && env.KGR_APP !== '1',
+  glasses: env.KGR_GLASSES === '1',
   mayOpen: env.KGR_NO_OPEN !== '1',     // tests never open a browser window
   dataDir: env.KGR_DATA_DIR || (fs.existsSync(beside) ? beside : path.join(home, 'KG Reader')),
   codeDir: env.KGR_CODE_DIR || path.join(ROOT, 'server'), // watched for a newer version than the one that is running
@@ -24,6 +25,9 @@ export const config = {
   // the user's own notes, a folder of Markdown files that is chosen in the settings; what it is called in the texts; the folders in it that count, or that are left out, or count less
   notes: { folder: env.KGR_NOTES || '', name: '', only: [], skip: [], less: '' },
 
+  test: env.KGR_TEST === '1',           // tests never go on the network and never reach the real records
+  arxiv: env.KGR_ARXIV || '',           // test only: a stand-in for https://arxiv.org/pdf/
+  pluginIdleMs: num(env.KGR_PLUGIN_IDLE_MS, 180000), // a plugin nobody asks for this long is ended; it starts again when needed
 
   // claude CLI
   claudeCmd: env.KGR_CLAUDE_CMD || 'claude',

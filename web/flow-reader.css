@@ -1,0 +1,96 @@
+/* Independent paper colours, so reading changes stay within the open text view. */
+.flow-reader {
+  --fr-paper:var(--paper);
+  --fr-ink:var(--ink);
+  --fr-mark:color-mix(in srgb, var(--acc) 12%, transparent);
+  display:flex;
+  flex-direction:column;
+  min-height:min(460px,65dvh);
+  height:100%;
+  color:var(--ink);
+  background:var(--card);
+  container:flowbody / inline-size;
+  isolation:isolate;
+}
+.flow-reader[data-tone=cream] { --fr-paper:#f7efdf; --fr-ink:#332b1c; --fr-mark:#ebddc4; color-scheme:light }
+.flow-reader[data-tone=night] { --fr-paper:#14181f; --fr-ink:#e5e6e8; --fr-mark:#23334b; color-scheme:dark }
+.flow-reader[data-tone=white] { --fr-paper:white; --fr-ink:#12161c; --fr-mark:#e7f0fd; color-scheme:light }
+.flow-reader :is(.fr-bar,.fr-options,.fr-status) { color-scheme:inherit; color:var(--ink); background:var(--panel) }
+.flow-reader .fr-bar, .flow-reader .fr-options {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  padding:8px 12px;
+  gap:5px;
+  border-bottom:1px solid var(--rule);
+  flex:none;
+}
+.flow-reader :is(button, select, input) { font-family:var(--ui); font-size:14px; font-weight:500; min-height:36px; margin:0; }
+.flow-reader select, .flow-reader input[type=number] {
+  padding:4px 7px;
+  border:1px solid var(--rule);
+  border-radius:7px;
+  background:var(--card);
+  color:var(--ink);
+  max-width:100%;
+}
+.flow-reader input[type=number] { width:5.2em; font-variant-numeric:tabular-nums }
+.flow-reader .fr-bar>button:is(:first-child,:nth-of-type(2)) { font-size:21px; min-width:36px }
+.flow-reader .fr-bar>button:last-child { margin-inline-start:auto }
+.flow-reader .fr-bar>span, .flow-reader .fr-status { color:var(--dim); font-size:13px }
+.flow-reader .fr-toc { flex:1; max-width:38em; min-width:7em; text-overflow:ellipsis }
+.flow-reader .fr-options {
+  gap:8px 16px;
+  padding:14px;
+  max-height:30dvh;
+  overflow:auto;
+}
+.flow-reader .fr-options label {
+  display:flex;
+  gap:.6em;
+  align-items:center;
+  flex:1 1 205px;
+  font-size:13px;
+}
+.flow-reader .fr-options input { flex:1; width:6em; accent-color:var(--acc) }
+.flow-reader output { font-variant-numeric:tabular-nums; min-width:4em; text-align:end }
+.flow-reader button[aria-pressed=true] { color:var(--acc); background:var(--soft); border-color:var(--acc) }
+.flow-reader .fr-screen {
+  flex:1 1 auto;
+  position:relative;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable both-edges;
+  background:var(--fr-paper);
+  color:var(--fr-ink);
+  padding:clamp(12px,4cqi,60px) clamp(11px,4cqi,56px) 12vh;
+  min-height:120px;
+}
+.flow-reader .fr-screen:focus-visible { outline:2px solid var(--acc); outline-offset:-3px }
+.flow-reader article {
+  position:relative;
+  margin:auto;
+  text-align:start;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  user-select:text;
+  color:inherit;
+}
+.flow-reader article :is(h3,p) { color:inherit; font-family:inherit; line-height:inherit; font-size:inherit; margin:0 0 .68em; padding:0; text-wrap:wrap }
+.flow-reader article h3 { font-size:1.32em; margin-top:1.2em; font-weight:650 }
+.flow-reader article h3:first-child { margin-top:0 }
+.flow-reader article [aria-current=true] { box-shadow:-3px 0 var(--fr-ink); padding-inline-start:.52em; margin-inline-start:-.52em }
+.flow-reader article .fr-empty { color:var(--fr-ink) }
+.flow-reader .fr-ruler { position:absolute; border-radius:4px; background:var(--fr-mark); pointer-events:none }
+.flow-reader .fr-actions { border-bottom:none; border-top:1px solid var(--rule) }
+.flow-reader .fr-actions>button:is(:first-child,:nth-of-type(2)) { font-size:14px }
+.flow-reader .fr-actions select { max-width:8em }
+.flow-reader .fr-status { padding:2px 14px 7px; overflow-wrap:anywhere }
+@container flowbody (max-width:600px) {
+  .flow-reader .fr-bar, .flow-reader .fr-options { gap:4px; padding:6px }
+  .flow-reader :is(button,select) { min-height:40px; padding-inline:7px }
+  .flow-reader .fr-actions>* { flex-grow:1 }
+  .flow-reader .fr-toc { flex:1 0 100%; order:1 }
+  .flow-reader .fr-screen { padding-inline:16px; scrollbar-gutter:auto }
+  .flow-reader .fr-status { font-size:12px; padding:3px 8px 6px }
+}

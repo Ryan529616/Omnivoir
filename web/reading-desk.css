@@ -1,0 +1,142 @@
+/* Desktop study tools share the reader's paper, font and contrast themes. */
+#app #rdOpen{width:auto;padding:0 8px;color:var(--acc);font-weight:550}
+#rdOpen[aria-expanded=true]{background:var(--soft)}
+#readingDesk{
+  position:relative;display:flex;flex-direction:column;flex:none;background:var(--panel);
+  border-left:1px solid var(--rule);width:var(--rd-width,clamp(400px,35vw,620px));
+  max-width:65vw;min-height:0;container:study / inline-size
+}
+#stage:has(>#readingDesk:not([hidden])){display:flex;flex-direction:column;container:reading / inline-size}
+#stage:has(>#readingDesk:not([hidden]))>#vp{position:relative;min-height:0;flex:1}
+#stage:has(>#readingDesk.comparing){flex-direction:row}
+#readingDesk.comparing{order:1;max-width:49%;width:var(--rd-width,38cqw);min-width:min(330px,49%)}
+#readingDesk.comparing #rdMarks,#readingDesk.comparing #rdShowPin{display:none}
+/* Beside another page: one row of tools, the page, and below a line that can be dragged the marks. */
+#readingDesk.comparing{display:grid;grid-template:auto minmax(0,1fr) auto minmax(0,var(--rd-rows,26%)) / minmax(0,1fr) auto}
+#readingDesk.comparing.bare{grid-template-rows:auto minmax(0,1fr)}
+#readingDesk.comparing:has([data-cut]){grid-template-rows:auto fit-content(62%) auto minmax(100px,1fr)}
+#readingDesk.comparing.bare :is(.rd-split,.rd-rows),#readingDesk.comparing :is(.rd-info,h2,.rd-status){display:none}
+#readingDesk.comparing :is(.rd-book,.rd-split,.rd-rows){grid-column:1/-1;min-height:0;max-height:none}
+#readingDesk.comparing .rd-head{grid-area:1/2;padding:6px 8px 6px 0}
+#readingDesk.comparing .rd-tools{grid-area:1/1;padding:6px 4px 6px 10px;gap:4px}
+#readingDesk.comparing .rd-tools button{min-height:30px}
+#readingDesk.comparing .rd-bar{padding:3px 10px 5px}
+.rd-split{height:9px;cursor:row-resize;touch-action:none;display:grid;place-items:center}
+.rd-split::after{content:"";width:36px;height:3px;border-radius:2px;background:var(--rule)}
+.rd-split:is(:hover,:active,:focus-visible)::after{background:var(--acc)}
+#readingDesk:not(.comparing) .rd-split{display:none}
+#readingDesk:not(.comparing){
+  width:100%;max-width:none;flex-direction:row;align-items:center;flex-wrap:wrap;
+  padding:4px 8px;gap:4px;z-index:4;border-left:none;border-bottom:1px solid var(--rule)
+}
+#readingDesk:not(.comparing) .rd-head{padding:0;order:4}
+#readingDesk:not(.comparing) :is(h2,.rd-status,.rd-info,.rd-name,.rd-grip){display:none}
+#readingDesk:not(.comparing) .rd-tools{display:flex;gap:2px;padding:0}
+#readingDesk:not(.comparing) .rd-tools button{padding:0 8px;background:none;min-height:30px;border-color:transparent;font-size:13px}
+#readingDesk:not(.comparing) .rd-tools button:is(:hover,[aria-pressed=true]){color:var(--acc);background:var(--soft)}
+#readingDesk:not(.comparing) .rd-book{margin-left:auto;border:0;background:none}
+#readingDesk:not(.comparing) .rd-bar{padding:0}
+#rdMarks{font-size:13px;min-height:30px;color:var(--acc);padding:0 8px}
+#rdMarks[aria-expanded=true]{background:var(--soft)}
+#readingDesk:not(.comparing) .rd-tools button:focus-visible{outline-offset:-2px}
+#readingDesk:not(.comparing) #rdClose{min-height:30px}
+#readingDesk:not(.comparing) .rd-rows{
+  position:absolute;right:8px;top:calc(100% + 5px);background:var(--panel);border:1px solid var(--rule);
+  border-radius:12px;box-shadow:var(--lift);width:min(465px,100% - 16px);max-height:min(64vh,570px)
+}
+#readingDesk:not(.comparing):not(.browsing) .rd-rows{display:none}
+#readingDesk:not(.comparing) .rd-rows .rd-row-head{padding:9px 12px}
+.rd-editor{position:absolute;display:flex;align-items:center;width:min(355px,100% - 16px);background:var(--paper);border-radius:9px;padding:5px;
+  z-index:5;box-shadow:var(--lift);border:1px solid var(--rule)}
+.rd-editor input{flex:1;min-height:30px;border:0;background:transparent;padding:2px 7px;font-size:14px}
+.rd-editor button{color:var(--acc);font-size:13px}
+.rd-edge{position:absolute;padding:0;min-height:22px;width:22px;pointer-events:auto;border-radius:5px;background:var(--card);color:var(--acc)}
+.rd-edge .ic{width:15px;height:15px}
+.rd-range[data-kind=question]+.rd-edge{background:var(--wash);color:var(--warn)}
+.rd-head,.rd-tools,.rd-bar,.rd-item,.rd-row-head{display:flex;align-items:center;gap:6px}
+.rd-head{padding:9px 12px 7px 18px}
+.rd-head h2{font-size:16px;letter-spacing:.04em;white-space:nowrap}
+.rd-status,.rd-progress,.rd-info,.rd-name{font-size:12px;color:var(--dim)}
+.rd-status,.rd-progress{flex:1;margin-left:4px}
+.rd-tools{padding:0 14px;display:grid;grid-template-columns:repeat(4,1fr)}
+.rd-tools button{border:1px solid var(--rule);background:var(--card);padding:0 5px;min-height:35px}
+.rd-tools .ic{width:16px;height:16px;color:var(--acc)}
+.rd-tools button:hover{border-color:var(--acc)}
+.rd-tools button[aria-pressed=true]{background:var(--acc);color:var(--on)}
+.rd-tools button[aria-pressed=true] .ic{color:inherit}
+.rd-info{padding:7px 17px 11px}
+.rd-book{display:flex;flex-direction:column;border-block:1px solid var(--rule);background:var(--card)}
+.rd-book.showing{flex:1 1 56%;min-height:148px}
+.rd-book.showing:has([data-cut]){flex:0 1 auto;max-height:62%}
+#rdRef[data-cut]{flex:0 1 var(--dr-crop-height,180px)}
+.rd-book.showing:has([data-cut])+.rd-rows{flex:1}
+.rd-bar,.rd-row-head{padding:6px 12px;gap:2px}
+.rd-bar:has(#rdTabs:not([hidden])){flex-wrap:wrap}
+#rdTabs{color:var(--acc);background:var(--soft);border:1px solid transparent;border-radius:7px;padding:0 4px;height:29px;cursor:pointer;font:550 13px var(--ui);width:7em}
+#rdTabs option{color:var(--ink);background:var(--card)}
+#readingDesk.comparing .rd-bar:has(#rdTabs:not([hidden])) .rd-name{order:-1;flex-basis:calc(100% - 42px);text-align:left}
+#readingDesk.comparing .rd-bar:has(#rdTabs:not([hidden])) #rdClear{order:-1}
+.rd-bar button,.rd-row-head button,.rd-item button{padding:0 7px;color:var(--acc);min-height:30px;font-size:13px}
+.rd-bar button.sq,.rd-item button.sq{width:28px;padding:0;color:var(--dim)}
+.rd-name{flex:1;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-align:right;margin:0 6px}
+.rd-rows{display:flex;flex-direction:column;min-height:0;flex:1}
+.rd-book.showing+.rd-rows{min-height:100px;flex:0 1 32%}
+.rd-row-head{padding-top:10px;flex-wrap:wrap}
+.rd-row-head select{padding:4px 6px;color:var(--ink);border:1px solid var(--rule);border-radius:7px;background:var(--card);font-size:13px}
+.rd-progress{font-variant-numeric:tabular-nums}
+#rdList{overflow:auto;overscroll-behavior:contain;padding:0 12px 10px}
+.rd-empty{max-width:30em;margin:16px auto;padding:0 14px;font-size:14px;line-height:1.85;color:var(--dim)}
+.rd-item{gap:4px;min-height:46px;padding:6px 3px;border-top:1px solid var(--hair)}
+.rd-item[data-current]{background:var(--soft);border-radius:7px}
+.rd-item button[data-act=jump]{font-weight:550;min-width:96px;justify-content:flex-start}
+.rd-item[data-kind=question] button[data-act=jump]{color:var(--warn)}
+.rd-item[data-done] button[data-act=jump]{color:var(--dim)}
+.rd-item .ic{width:15px;height:15px}
+.rd-label{flex:1;padding:5px 7px;background:transparent;border:1px solid transparent;border-radius:6px;font-size:13px;color:var(--ink)}
+.rd-label:hover,.rd-label:focus{border-color:var(--rule);background:var(--card)}
+.rd-label::placeholder{color:var(--dim);opacity:.85}
+.rd-grip{position:absolute;z-index:6;inset:0 auto 0 -4px;width:8px;cursor:col-resize;touch-action:none}
+.rd-grip:is(:hover,:active,:focus-visible){background:color-mix(in srgb,var(--acc) 45%,transparent)}
+#pages .rd-layer{z-index:3;pointer-events:none}
+.rd-range,.rd-cover{position:absolute;box-sizing:border-box}
+.rd-range{border-left:3px solid var(--acc);background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.rd-range[data-kind=pin]{border-left:0;box-shadow:inset 0 0 0 1px var(--acc);background:transparent;border-radius:3px}
+.rd-range[data-kind=question]{border-color:var(--warn);background:color-mix(in srgb,var(--hi) 17%,transparent)}
+.rd-cover{min-height:0;overflow:hidden;pointer-events:auto;z-index:1;background:var(--soft);color:var(--acc);font:550 13px var(--ui);border:1px solid var(--acc);padding:0;border-radius:4px;transition:none;user-select:none}
+.rd-cover:hover,.rd-cover:active{background:var(--acc);color:var(--on)}
+.rd-cover.open,.rd-cover.open:hover{background:transparent;border:1px dashed var(--acc);z-index:0}
+.rd-cover.open:hover{box-shadow:0 0 0 2px var(--soft)}
+@container study (max-width:395px){
+  .rd-tools .ic{display:none}.rd-tools{gap:3px;padding:0 8px}
+  .rd-tools button{font-size:12px;padding:0 3px}
+  #rdList{padding-inline:4px}.rd-item{gap:0}.rd-item button{padding:0 4px;font-size:12px}
+  .rd-item button[data-act=jump]{min-width:auto}
+}
+@media(max-width:1379px){#rdOpen span{display:none}#app #rdOpen{padding:0 5px}}
+@media(max-width:1540px){
+  #app>header:has(#eds:not([hidden])) #rdOpen span{display:none}
+  #app>header:has(#eds:not([hidden])) #rdOpen{padding:0 5px}
+}
+@media(min-width:1380px) and (max-width:1540px){#app>header:has(#rdOpen:not([hidden])) .hr{gap:2px}}
+@media(min-width:981px) and (max-width:1480px){#app>header>.hl{gap:3px}#app #bOpen{padding:0 6px}}
+@container reading (max-width:730px){
+  #readingDesk:not(.comparing) .rd-tools .ic{display:none}
+  #readingDesk:not(.comparing) :is(.rd-tools button,.rd-bar button,#rdMarks){padding:0 5px;font-size:12px}
+  #readingDesk.comparing .rd-tools{gap:2px;padding:4px 2px 4px 5px}
+  #readingDesk.comparing .rd-head{padding:4px 5px 4px 0}
+  #readingDesk.comparing .rd-info{display:none}
+}
+@container reading (max-width:600px){
+  #readingDesk.comparing{position:absolute;bottom:0;left:0;width:100%;max-width:none;height:47%;z-index:4;border:0;border-top:1px solid var(--rule)}
+  #readingDesk.comparing~#vp{align-self:flex-start;height:53%}
+  #readingDesk.comparing~#readingTrail{bottom:calc(47% + 10px)}
+  #readingDesk.comparing :is(.rd-info,.rd-grip,.rd-split,.rd-tools,.rd-head,.rd-rows){display:none}
+  #readingDesk.comparing{display:flex}
+  #readingDesk.comparing .rd-book.showing{height:100%;max-height:100%;flex:1}
+  #readingDesk.comparing .rd-bar:has(#rdTabs:not([hidden])) .rd-name{order:0;flex:1;text-align:right}
+  #readingDesk.comparing .rd-bar:has(#rdTabs:not([hidden])) #rdClear{order:0}
+  #readingDesk.comparing .rd-bar{padding:3px 6px}
+  #readingDesk.comparing .rd-bar :is(button,#rdTabs){font-size:12px;padding-inline:4px}
+}
+@media(max-height:560px){.rd-info{display:none}#readingDesk:not(.comparing) .rd-rows{flex:none;min-height:125px}}
+@media print{#readingDesk,.rd-layer,#rdOpen{display:none!important}}

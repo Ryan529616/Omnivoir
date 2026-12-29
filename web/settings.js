@@ -7,8 +7,9 @@ import { api } from './api.js';
 import { PARTS } from './lesson-core.js';
 import { partsOff } from './layoutmenu.js';
 import { VENDOR, GOOGLE, state, step, press } from './ready.js';
+import { setupPlugs } from './plugset.js';
 
-const TABS = [['model', 'chip', '模型'], ['mode', 'tool', '模式與記憶'], ['answer', 'ask', '回答'], ['read', 'doc', '閱讀畫面'], ...(has.lessons ? [['lesson', 'book', '教材']] : []), ...(host ? [['app', 'win', '視窗與啟動']] : []), ['backup', 'cloud', '備份和同步'], ['more', 'keys', '快捷鍵與資料']];
+const TABS = [['model', 'chip', '模型'], ['mode', 'tool', '模式與記憶'], ['answer', 'ask', '回答'], ['read', 'doc', '閱讀畫面'], ...(has.lessons ? [['lesson', 'book', '教材']] : []), ...(host ? [['app', 'win', '視窗與啟動']] : []), ['backup', 'cloud', '備份和同步'], ['plug', 'plug', '插件'], ['more', 'keys', '快捷鍵與資料']];
 const EFFORT = [['low', '低'], ['medium', '中'], ['high', '高'], ['xhigh', '很高'], ['max', '最高']];
 const KEYS = [['S', '選字工具列：問、解釋、翻譯、畫線'], ['H', '螢光筆：選字就畫上去'], ['B', '框選：拖一個框，按住 Shift 拖也可以'], ['P', '把上課拍的照片補進講義'], ['1  –  6', '螢光筆開著時換顏色'], ['Ctrl F', '在整份檔案裡找字，F3 找下一個'], ['T', '目錄和畫線清單'], ['Alt ←', '回到跳走前的位置'], ['Ctrl Z', '復原畫線或刪除'], ['Ctrl S', '把畫線存進 PDF，另存或覆寫'],
   ['←  →', '上一頁、下一頁'], ['PgUp  PgDn', '捲一個畫面，空白鍵也可以'], ['+  −', '放大、縮小，Ctrl 加滾輪也可以'], ['0', '符合頁寬'], ['Ctrl Enter', '送出問題'], ['Ctrl O', '選檔'], ...(host ? [['Ctrl N', '開新視窗，Ctrl 加點最近的檔案也可以'], ['Ctrl W', '關掉這個視窗'], [has.mac ? '⌃ ⌘ F' : 'F11', '全螢幕']] : []), ['Esc', '關掉目前開著的工具'], [',', '打開設定']];
@@ -31,7 +32,7 @@ const pick = (k, label, opts) => `<select class="pick" data-k="${k}" aria-label=
 const lines = (k, label) => `<label class="ln3"><span>${label}</span><textarea rows="${Math.max(3, get(k).length)}" data-k="${k}" maxlength="1700" spellcheck="false">${esc(get(k).join('\n'))}</textarea></label>`;
 
 /** @param {{plans:()=>object, inMenu:(m:object)=>boolean, reload:()=>Promise<void>, day:(at:string)=>string, restored:()=>void, synced:()=>void, noted:()=>void, language:(ui:string)=>Promise<boolean>}} o */
-export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synced, noted, language }) {
+export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synced, noted, plugged, language }) {
   let tab = 'model', timer = 0, late = null, typing = null;
   const q = s => dlg.querySelector(s);
   const say = m => { q('.sp').innerHTML = m ? `<span class="fg" role="alert">${esc(m)}</span>` : '改了馬上生效，也會記住。'; };
@@ -56,7 +57,7 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     const l = bk.others.filter(c => !c.here), said = c => (c.sync ? `最後一次有新東西：${count(c.at, c.files)}。` : `${count(c.at, c.files)}。那一台還沒打開同步，所以它收不到這裡的更新。`), k = bk.looked;
     return (l.map(c => row(esc(c.computer), said(c), '')).join('') || '<p class="lead2">還沒看到別台電腦。在另一台打開 KG Reader，這一頁選同一個雲端資料夾，再打開開關。</p>') + (k?.waiting ? `<p class="lead2">有 ${k.waiting} 份的內容還沒從雲端下載完，會自己再試。</p>` : '') + (k?.both?.length ? `<p class="lead2">${k.both.map(x => `「${esc(x)}」`).join('')}兩台都改過，教材不能合併，兩邊都沒有動。</p>` : '');
   };
-  const WHY = { away: '找不到這個資料夾，雲端硬碟的程式可能沒開。打開之後會自己補上，這段時間的紀錄都還在這台電腦裡。', failed: '上次沒有複製完，可能是空間不夠或寫不進去。會自己再試。', bad: '有紀錄檔壞了，沒有拿去蓋掉備份裡好的那一份。' };
+  const WHY = { away: '找不到這個資料夾，雲端硬碟的程式可能沒開。打開之後會自己補上，這段時間的紀錄都還在這台電腦裡。', failed: '上次沒有複製完，可能是空間不夠或寫不進去。會自己再試。', bad: '有紀錄檔壞了或讀不到，這次先跳過，備份裡原本好的那一份沒有動。其他的都已備份。' };
   /** A place on the disk: typed, or picked in the system's own dialog. */
   const place = (id, label, example, value, act, go) => `<div class="bkf"><input type="text" id="${id}" maxlength="250" spellcheck="false" aria-label="${label}" placeholder="${example}" value="${esc(value)}">${host ? `<button type="button" class="ln" data-find="${id}">選資料夾…</button>` : ''}<button type="button" class="ln" data-act="${act}">${go}</button></div>`;
   let other = false; // another folder for the notes is being chosen
@@ -70,7 +71,9 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     try { const r = await api('notes', { folder }); Object.assign(prefs, r.settings); plans().notes = r.notes; noted(); other = false; if (dlg.open && tab === 'answer') { paint(); say(''); } } catch (e) { if (dlg.open && tab === 'answer') { b.disabled = false; b.textContent = '用這個資料夾'; say(e.message); } }
   }
   const choices = (k, first) => { const list = plans().models.filter(m => inMenu(m) || m.id === get(k)); return [['', first], ...list.map(m => [m.id, m.label])]; };
+  const plugs = setupPlugs({ q, on: () => dlg.open && tab === 'plug', paint, say: m => { if (dlg.open) say(m); }, told: m => { if (dlg.open) q('.sp').textContent = m; }, place, row, changed: plugged });
   const body = {
+    plug: plugs.html,
     model: () => `<p class="lead2">勾起來的會出現在提問欄的選單裡。名單來自你電腦上的 Claude Code、Codex 和 Antigravity CLI，更新後會跟著變。</p>${Object.keys(VENDOR).map(models).join('')}<p><button type="button" class="ln" data-act="reload">重新讀取模型和登入狀態</button></p>
       ${row('打開閱讀器時用', '', pick('defaultModel', '打開閱讀器時用的模型', choices('defaultModel', '上次選的模型')))}
       ${row('翻譯選取的文字時用', '可以換成比較快的模型，問答還是用選單裡的。', pick('translateModel', '翻譯時用的模型', choices('translateModel', '和選單一樣')))}
@@ -114,13 +117,13 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
       ${row('打開時接著上次的檔案', '關掉就先到首頁。', sw('resume', '打開時接著上次的檔案'))}
       ${row('登入 Windows 時先待命', '只在系統匣放一個圖示，打開視窗時才會載入其他東西。', hsw('login', '登入 Windows 時先待命'))}
       ${has.mac ? '' : row('PDF 的「開啟檔案」清單加入 KG Reader', '在檔案總管對 PDF 按右鍵就選得到。雙擊時用的程式不變。', hsw('openWith', 'PDF 的「開啟檔案」清單加入 KG Reader'))}`,
-    backup: (put = bk?.others?.filter(c => c.here || !bk.sync) || []) => (!bk ? '<p class="lead2">讀取中…</p>' : bk.old ? '<p class="lead2">重開 KG Reader 之後才能設定備份。</p>' : !bk.folder ? `<p class="lead2">選一個資料夾，問答、畫線${has.lessons ? '、工作區和教材' : '和工作區'}會自動複製一份過去。選雲端硬碟裡的資料夾，內容就會上傳到你的雲端帳號。</p>
+    backup: (put = bk?.others?.filter(c => c.here || !bk.sync) || []) => (!bk ? '<p class="lead2">讀取中…</p>' : bk.old ? '<p class="lead2">重開 KG Reader 之後才能設定備份。</p>' : !bk.folder ? `<p class="lead2">選一個資料夾，問答、畫線${has.lessons ? '、設計成品、工作區和教材' : '、設計成品和工作區'}會自動複製一份過去。選雲端硬碟裡的資料夾，內容就會上傳到你的雲端帳號。</p>
       ${bk.clouds.map(c => row(c.includes('CloudDocs') ? 'iCloud 雲碟' : 'Google 雲端硬碟', esc(c), `<button type="button" class="ln" data-bk="${esc(c)}">開始備份</button>`)).join('') || row('Google 雲端硬碟', '沒找到。先打開它的電腦版，再按重新找。', '<button type="button" class="ln" data-act="bk-look">重新找</button>')}
       ${row('別的資料夾', '', place('bkf', '別的資料夾', '例如 E:\\備份\\KG Reader', typed, 'bk-own', '開始備份'), 'wide')}`
       : `${row('備份到', esc(bk.folder), '<button type="button" class="ln" data-act="bk-off">停止備份</button>')}
-      ${row('最後一次有新東西', `${count(bk.at, bk.files)}。${bk.trouble ? `<span class="fg">${WHY[bk.trouble] || ''}</span>` : '有新的紀錄時會自動複製。'}`, '<button type="button" class="ln" data-act="bk-now">現在備份</button>')}
+      ${row('最後一次有新東西', `${count(bk.at, bk.files)}。${bk.trouble ? `<span class="fg">${WHY[bk.trouble] || ''}${bk.skipped?.length ? `跳過的檔案：${esc(bk.skipped.join('、'))}${bk.bad > bk.skipped.length ? `，共 ${bk.bad} 個` : ''}。` : ''}</span>` : '有新的紀錄時會自動複製。'}`, '<button type="button" class="ln" data-act="bk-now">現在備份</button>')}
       ${row('包含研究圖譜','包含問題、筆記、檔名和論文節錄。開啟同步時，兩端都要勾選。關閉後原有備份仍保留。', `<input type="checkbox" role="switch" class="tog" data-graph-backup aria-label="包含研究圖譜"${bk.graph ? ' checked' : ''}>`)}
-      ${row('和其他電腦同步', '問答、畫線、便利貼、心智圖和工作區會合併成一樣的。每台都要選同一個資料夾，也都要打開這個開關。', `<input type="checkbox" role="switch" class="tog" data-sync aria-label="和其他電腦同步"${bk.sync ? ' checked' : ''}>`)}
+      ${row('和其他電腦同步', '問答、畫線、便利貼、心智圖和工作區會合併成一樣的。設計成品只會備份，不會同步。每台都要選同一個資料夾，也都要打開這個開關。', `<input type="checkbox" role="switch" class="tog" data-sync aria-label="和其他電腦同步"${bk.sync ? ' checked' : ''}>`)}
       ${bk.sync ? others() : ''}
       ${put.length ? `<h3 class="sec2">找回</h3><p class="lead2">只補上這台電腦沒有的，已經有的不會動。</p>${put.map(c => row(esc(c.computer) + (c.here ? '，這台電腦' : ''), count(c.at, c.files), `<button type="button" class="ln" data-back="${esc(c.name)}">找回</button>`)).join('')}` : ''}`)
       + (bk && !bk.old ? '<p class="lead2 bkn">不會複製 PDF 和匿名的問答。想在雲端也有 PDF，或是兩台都要打得開，就把檔案放進雲端資料夾，再從那裡打開。</p>' : ''),
@@ -144,14 +147,14 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     host?.setup().then(s => { setup = s; if (dlg.open && tab === 'app') paint(); });
     say(''); paint(); dlg.showModal(); q(`[data-tab="${tab}"]`).focus();
   }
-  dlg.addEventListener('close', () => { flush(); dlg.innerHTML = ''; bk = null; typed = ''; other = false; });
+  dlg.addEventListener('close', () => { flush(); dlg.innerHTML = ''; bk = null; typed = ''; other = false; plugs.reset(); });
   dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.bkf input')) { e.preventDefault(); e.target.parentElement.querySelector('[data-act]').click(); } });
   dlg.addEventListener('mousedown', e => { if (e.target === dlg) dlg.close(); }); // a click beside the window
   dlg.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tab) { flush(); tab = b.dataset.tab; bk = null; other = false; q('.pb').scrollTop = 0; return paint(); }
     if (b.dataset.act === 'close') dlg.close();
-    if (await press(e, say)) return;
+    if (await press(e, say) || await plugs.click(b)) return;
     if (b.dataset.act === 'reload') { b.disabled = true; b.textContent = '讀取中…'; await reload(); if (dlg.open && tab === 'model') paint(); }
     if (b.dataset.find) { const f = q('#' + b.dataset.find), { path } = await host.folder(f.value); if (path && f.isConnected) { f.value = path; b.nextElementSibling.focus(); } return; }
     if (b.dataset.act === 'nt-other') { other = true; paint(); return q('#ntf').focus(); }
@@ -162,7 +165,7 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     if (b.dataset.act === 'bk-look') return backup('');
     if (b.dataset.act === 'bk-now') return backup('/now', {}, r => (r.trouble ? '' : '都備份好了。'));
     if (b.dataset.act === 'bk-off') return backup('', { folder: '' }, () => '停止了。已經複製過去的檔案還在原處。');
-    if (b.dataset.back) return backup('/restore', { name: b.dataset.back }, ({ found: f }) => { const l = [f.graph && `${f.graph} 筆圖譜連結`, f.docs && `${f.docs} 份檔案的問答和畫線`, f.lessons && `${f.lessons} 份教材`, f.shelves && `${f.shelves} 個工作區`].filter(Boolean); if (l.length) restored(); return l.length ? `找回${l.join('、')}。` : '沒有缺的，都已經在這台電腦裡。'; });
+    if (b.dataset.back) return backup('/restore', { name: b.dataset.back }, ({ found: f }) => { const l = [f.graph && `${f.graph} 筆圖譜連結`, f.docs && `${f.docs} 份檔案的問答和畫線`, f.lessons && `${f.lessons} 份教材`, f.artifacts && `${f.artifacts} 件設計成品`, f.shelves && `${f.shelves} 個工作區`].filter(Boolean); if (l.length) restored(); return l.length ? `找回${l.join('、')}。` : '沒有缺的，都已經在這台電腦裡。'; });
     if (b.dataset.act === 'reset') {
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = '確定還原'; b.classList.add('fg'); return; }
       try { await resetPrefs(); paint(); say(''); } catch (x) { say('沒有還原：' + x.message); }
@@ -172,9 +175,9 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     const k = el.dataset.k, [a, b] = k.split('.'), v = el.type === 'checkbox' ? el.checked : a === 'ask' ? el.value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 8) : el.value;
     save({ [a]: b ? { ...prefs[a], [b]: v } : v });
   };
-  dlg.addEventListener('input', e => { if (e.target.matches('textarea[data-k],input[type=text][data-k]')) { if (typing !== e.target) flush(); typing = e.target; clearTimeout(timer); late = () => write(typing); timer = setTimeout(flush, 500); } });
+  dlg.addEventListener('input', e => { if (e.target.matches('textarea[data-k],input[type=text][data-k],textarea[data-pf]')) { if (typing !== e.target) flush(); typing = e.target; clearTimeout(timer); late = () => (typing.dataset.pf ? plugs.change(typing) : write(typing)); timer = setTimeout(flush, 500); } });
   dlg.addEventListener('change', async e => {
-    const el = e.target, id = el.dataset.m;
+    const el = e.target, id = el.dataset.m; if (el.dataset.pf && el.tagName === 'TEXTAREA') return; if (await plugs.change(el)) return;
     if (el.dataset.h) { setup = await host.set(el.dataset.h, el.checked); if (!dlg.open) return; el.checked = setup[el.dataset.h]; return say(setup.error ? '沒有改成功：' + setup.error : ''); }
     if (el.dataset.graphBackup !== undefined) return backup('/graph',{on:el.checked});
     if (el.dataset.sync !== undefined) { const on = el.checked; return backup('/sync', { on }, () => (on ? '打開了，每分鐘會看一次別台有沒有新的。' : '停止了，已經合併進來的都還在。')).then(synced); }
@@ -183,5 +186,5 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     if (el.dataset.k === 'ui') { if (!await language(el.value)) el.value = prefs.ui; return; }
     if (el.dataset.k && el.tagName !== 'TEXTAREA' && el.type !== 'text') { write(el); if (/^(size|font)$/.test(el.dataset.k)) fitTex(dlg); if (el.dataset.k === 'enter') { paint(); q('[name="p-enter"]:checked').focus({ preventScroll: true }); } }
   });
-  return { open, refresh: () => { if (dlg.open && !['answer', 'mode', 'backup'].includes(tab)) paint(); } };
+  return { open, refresh: () => { if (dlg.open && !['answer', 'mode', 'backup', 'plug'].includes(tab)) paint(); } };
 }

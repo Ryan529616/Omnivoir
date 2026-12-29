@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 SIGN=- ARCHS=arm64 sh "$root/mac/build.sh" "$work/made" --node "$node"
 app="$work/made/KG Reader.app"
 inside="$app/Contents"
-version=$(plutil -extract CFBundleShortVersionString raw "$inside/Info.plist")
+version=$(plutil -extract KGReaderVersion raw "$inside/Info.plist")
 if codesign -dvv "$app" 2>&1 | grep -q '^Authority='; then stop "It is signed with a certificate."; fi
 if LC_ALL=C grep -rlq "$HOME" "$app"; then stop "It holds a path of this Mac: $(LC_ALL=C grep -rl "$HOME" "$app" | head -n 3)"; fi
 

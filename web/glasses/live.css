@@ -1,0 +1,65 @@
+#readingDesk{width:min(730px,94vw);padding:0 22px 20px}
+#readingDesk p{font-size:14px;line-height:1.6;margin:7px 0}
+.deskIntro{background:#102224;border:1px solid #284742;padding:12px 15px;border-radius:12px;margin:0 0 14px}
+.deskIntro b,#deskState,#deskTip{color:var(--green)}
+.deskLine,#hudContext{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+#hudRefs{font-size:14px;color:#d7e8e7;padding:10px 12px;background:#0d181c;border-radius:10px}
+#hudRefsText{white-space:pre-line;margin:5px 0 10px;overflow-wrap:anywhere}
+#hudRefsSave{padding:5px 9px;font-size:13px}
+#hudContext{margin:6px 0;font-size:13px}
+#hudContext small{width:100%;overflow-wrap:anywhere}
+#hudContext input{accent-color:var(--green)}
+#deskTitle{min-width:100px;flex:1;font:inherit;padding:9px 12px;color:inherit;border:1px solid #385054;background:#0d1719;border-radius:8px}
+#deskStats{font-size:14px;margin:12px 0}
+#deskViews{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:10px;max-height:40vh;overflow-y:auto;margin:14px 0}
+#deskViews button{padding:7px}
+#deskViews img{width:100%;height:112px;object-fit:contain;background:#071114;border-radius:6px;display:block;margin-bottom:6px}
+#deskForget{margin-left:auto}
+@media(max-width:1390px){header small{display:none}}
+@media(max-width:1080px){header{height:auto;flex-wrap:wrap;padding:8px}header button{font-size:13px}}
+#visor{width:min(732px,96vw);padding:0 22px 19px}
+#visor nav{min-height:56px}
+#hudScreen{position:relative;display:grid;place-items:center;border-radius:12px;background:#000;aspect-ratio:4/3;max-height:57vh;margin:auto;overflow:hidden}
+#hudPulse{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;pointer-events:none}
+#hudStill{max-width:100%;max-height:57vh;height:auto;object-fit:contain;cursor:pointer}
+#hudButtons{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0 4px;align-items:center}
+#hudGrant{margin-left:auto}
+#hudNotice{margin:9px 0 4px;color:var(--green)}
+#hudOpen{color:var(--green)}
+@media(min-width:920px){
+ #visor[open]:has(#hudRefs:not([hidden])){display:grid;width:min(1050px,94vw);grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);grid-template-rows:auto auto auto 1fr auto auto;column-gap:22px;align-items:start}
+ #visor>nav,#visor>small{grid-column:1/-1}
+ #hudScreen{grid-column:1;grid-row:2/5;width:min(100%,76vh);margin:0 auto}
+ #hudButtons{grid-column:1;grid-row:5}
+ #hudNotice{grid-column:2;grid-row:2}
+ #hudRefs{grid-column:2;grid-row:3;margin:10px 0}
+ #hudContext{grid-column:2;grid-row:4/6}
+ #visor>small{margin-top:10px}
+}
+#liveBar,#toolsLive{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 10px}
+#liveBar{background:#12322e;border:1px solid #34645c;padding:8px 10px;border-radius:10px}
+#liveBar small{margin-right:auto;color:#a5e9d6}
+:is(#liveBar,#toolsLive,#devices,.row) :is(button,select){font-size:13px;padding:6px 9px}
+#toolsLive select{min-width:0;flex:1}
+#target{pointer-events:none}
+#scene.marking #paper{cursor:crosshair;touch-action:none}
+#scene.marking{outline:1px solid #6fe5c7}
+#scene.missing #target{border:2px dashed #f8b155}
+#devices p{font-size:14px;color:#b3c7c7}
+#pairCode{font:22px monospace;letter-spacing:2px;color:var(--green)}
+#devices .volume{display:flex}#devices .volume span{flex:1}
+#deviceInfo{min-height:24px}#listen.on{background:#16372f}
+#composer>.row{flex-wrap:wrap;gap:5px}#ask{flex:1}
+#camera,#devicesOpen,#phoneOpen{white-space:nowrap}
+#sessionQR{display:block;margin:10px auto;width:min(300px,86%);image-rendering:pixelated}
+#phoneURL,#cameraSource{width:100%;font-size:14px;color:#def9f4;background:#0c181a;border:1px solid #37695e;border-radius:7px;padding:8px}
+#linkPhone{width:min(460px,90vw)}
+#phoneURL:placeholder-shown{display:none}
+#cameraSource{margin-bottom:9px}
+#liveBar button{color:#baf6e5}
+body.immersive #liveBar{position:fixed;top:50px;left:10%;z-index:4}
+@media(max-width:1300px){header small,footer span{display:none}header{padding:0 12px;gap:7px}}
+@media(max-width:950px){header{height:auto;padding:10px;flex-wrap:wrap}#qa{min-height:500px}section nav{flex-wrap:wrap}#name{max-width:45%}}
+@media(max-height:810px){aside nav{min-height:52px}#preview{height:89px}#crop{max-height:88px}#answers{padding:7px 0}#composer small{font-size:11px}}
+header a.live-entry{margin-left:0;white-space:nowrap;font-weight:600}
+@media(max-width:1390px){header{flex-wrap:wrap;padding:9px 12px;height:auto}header button{font-size:13px;padding:7px 9px}}

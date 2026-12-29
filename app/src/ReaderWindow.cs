@@ -12,7 +12,7 @@ sealed class ReaderWindow : Form
     static string Filter => T("PDF、PowerPoint 或圖片", "PDF, PowerPoint or image") + "|*.pdf;*.pptx;*.ppsx;*.ppt;*.pps;*.png;*.jpg;*.jpeg;*.webp|" + T("所有檔案", "All files") + "|*.*";
     static readonly string[] Types = [".pdf", ".pptx", ".ppsx", ".ppt", ".pps", ".png", ".jpg", ".jpeg", ".webp"], Kept = ["undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "selectAll"];
 
-    readonly ReaderApp app; readonly WebView2 view = new() { Dock = DockStyle.Fill, Visible = false }; readonly Label note = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = new Font("Microsoft JhengHei UI", 11), UseMnemonic = false };
+    readonly ReaderApp app; readonly WebView2 view = new() { Dock = DockStyle.Fill, Visible = false }; readonly OpeningNote note = new();
     string? address, first; readonly bool resume; bool leaving, hiding; TaskCompletionSource<bool>? asked; FormWindowState before; int quiet;
     /// <summary>The file this window shows, or null on the start page.</summary>
     internal string? File { get; private set; }
@@ -22,8 +22,8 @@ sealed class ReaderWindow : Form
     {
         this.app = app; first = file; File = file; this.resume = resume;
         Text = "KG Reader"; Icon = ReaderApp.Icon; MinimumSize = new Size(560, 420); AutoScaleMode = AutoScaleMode.Dpi;
-        Controls.Add(view); Controls.Add(note); Look();
         if (Program.Test) ShowInTaskbar = false;
+        Controls.Add(view); Controls.Add(note); Look();
     }
     protected override bool ShowWithoutActivation => Program.Test;
 
@@ -69,12 +69,37 @@ sealed class ReaderWindow : Form
     }
 
     /* ---------- start ---------- */
+    // Paint as soon as the window opens, including while WebView2 itself is starting.
+    // A waiting or error message replaces the whole splash and keeps the label's click handler.
+    sealed class OpeningNote : Label
+    {
+        readonly string status = T("正在開啟閱讀器…", "Opening reader…");
+        public OpeningNote()
+        {
+            Dock = DockStyle.Fill; TextAlign = ContentAlignment.MiddleCenter; UseMnemonic = false;
+            Font = new Font("Microsoft JhengHei UI", 11); Padding = new Padding(24);
+            AccessibleName = status; ResizeRedraw = DoubleBuffered = true;
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Text.Length > 0) { base.OnPaint(e); return; }
+            int ScalePx(int n) => LogicalToDeviceUnits(n);
+            int mid = ClientSize.Height / 2, w = ClientSize.Width, size = ScalePx(40);
+            e.Graphics.DrawIcon(ReaderApp.Icon, new Rectangle((w - size) / 2, mid - ScalePx(65), size, size));
+            const TextFormatFlags center = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+            using var name = new Font("Segoe UI", 17, FontStyle.Bold);
+            TextRenderer.DrawText(e.Graphics, "KG Reader", name, new Rectangle(0, mid - ScalePx(15), w, ScalePx(36)), ForeColor, center);
+            TextRenderer.DrawText(e.Graphics, status, Font, new Rectangle(0, mid + ScalePx(23), w, ScalePx(29)), ForeColor, center);
+        }
+    }
+
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
         try
         {
-            Server.Whole(); var env = app.Web(); var at = app.Server.Address(); _ = Slow(at);
+            note.Update();
+            Server.Whole(); var env = app.Web(); var at = app.Server.Address();
             // Another KG Reader has the browser's folder open, in another language: wait until it is gone.
             while (true) try { await view.EnsureCoreWebView2Async(await env); break; }
                 catch (System.Runtime.InteropServices.COMException x) when (x.HResult == unchecked((int)0x8007139F)) { if (note.Text != ReaderApp.Other) Say(ReaderApp.Other); await Task.Delay(1000); if (IsDisposed) return; }
@@ -85,14 +110,13 @@ sealed class ReaderWindow : Form
         catch (Exception x) when (x is ServerError) { Say(x.Message, true); }
         catch (Exception x) { Program.Log("window: " + x); Say(T("視窗打不開。細節在 ", "The window could not open. Details are in ") + Path.Combine(Program.Data, "app.log"), true); }
     }
-    async Task Slow(Task<string> at) { await Task.Delay(1500); if (!at.IsCompleted && !IsDisposed && note.Text == "") note.Text = T("啟動中…", "Starting…"); }
-    internal void Say(string text, bool failed = false) { if (IsDisposed) return; note.Text = text; view.Visible = false; note.Visible = true; Program.Log("shown: " + text.Replace("\n", " ")); }
+    internal void Say(string text, bool failed = false) { if (IsDisposed) return; note.AccessibleName = note.Text = text; view.Visible = false; note.Visible = true; Program.Log("shown: " + text.Replace("\n", " ")); }
     internal void Go(string to) { if (IsDisposed || view.CoreWebView2 == null) return; address = to; Ready = false; first ??= File; view.CoreWebView2.Navigate(to); }
 
     void Prepare(CoreWebView2 w)
     {
         var s = w.Settings; s.AreBrowserAcceleratorKeysEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = s.IsSwipeNavigationEnabled = false; s.AreDevToolsEnabled = Program.Test;
-        w.DocumentTitleChanged += (_, _) => Text = w.DocumentTitle.Replace("，KG Reader", "").Replace(", KG Reader", "") is { Length: > 0 } t ? t : "KG Reader";
+        w.DocumentTitleChanged += (_, _) => Text = string.IsNullOrWhiteSpace(w.DocumentTitle) ? "KG Reader" : w.DocumentTitle;
         w.NavigationStarting += (_, e) => { if (address == null || !e.Uri.StartsWith(address, StringComparison.Ordinal)) { e.Cancel = true; if (e.IsUserInitiated) Outside(e.Uri); } };
         w.NavigationCompleted += (_, e) => { if (e.IsSuccess) { note.Text = ""; view.Visible = true; note.Visible = false; if (!Program.Test && ActiveForm == this) view.Focus(); } else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) Say(T("連不上閱讀器的伺服器。", "The reader's server does not answer."), true); };
         w.NewWindowRequested += (_, e) => { e.Handled = true; Outside(e.Uri); };
@@ -153,11 +177,42 @@ sealed class ReaderWindow : Form
         using var d = new FolderBrowserDialog { InitialDirectory = Directory.Exists(at) ? at : "" }; return d.ShowDialog(owner) == DialogResult.OK ? d.SelectedPath : null;
     }
 
+    // The top-level Reader owns the clip. The sandbox has no capture command,
+    // and callers cannot supply an arbitrary rectangle or protocol method.
+    async Task CaptureArtifact(int id)
+    {
+        const string bounds = """
+          (() => {
+            const f = document.querySelector('#artifactStudio[open] #artFrame[data-capture]');
+            if (!f || !f.matches('iframe[src="/artifact-frame"]') || document.hidden) return null;
+            const a = f.getBoundingClientRect(), p = f.parentElement, b = p.getBoundingClientRect();
+            const x = Math.ceil(Math.max(0,a.left,b.left)), y = Math.ceil(Math.max(0,a.top,b.top));
+            const width = Math.floor(Math.min(innerWidth,a.right,b.left+p.clientWidth))-x;
+            const height = Math.floor(Math.min(innerHeight,a.bottom,b.top+p.clientHeight))-y;
+            if (width<8 || height<8 || document.elementFromPoint(x+width/2,y+height/2)!==f) return null;
+            return {key:f.dataset.capture,clip:{x,y,width,height,scale:Math.min(1,3200/(devicePixelRatio*Math.max(width,height)))}};
+          })()
+          """;
+        try
+        {
+            var w = view.CoreWebView2;
+            if (w == null || !Ours(w.Source) || WindowState == FormWindowState.Minimized) throw new InvalidOperationException();
+            var before = await w.ExecuteScriptAsync(bounds);
+            var clip = JsonNode.Parse(before)?["clip"] ?? throw new InvalidOperationException();
+            var args = JsonSerializer.Serialize(new { format = "png", fromSurface = true, captureBeyondViewport = false, clip });
+            var pixels = await w.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", args);
+            if (before != await w.ExecuteScriptAsync(bounds)) throw new InvalidOperationException();
+            Tell(new { id, data = JsonNode.Parse(pixels)?["data"]?.GetValue<string>() });
+        }
+        catch (Exception) { Tell(new { id, unavailable = true }); }
+    }
+
     void Heard(JsonObject m, IReadOnlyList<object>? with)
     {
         string? S(string k) => m[k]?.GetValue<string>(); int id = m["id"]?.GetValue<int>() ?? 0;
         switch (S("do"))
         {
+            case "artifactCapture": _ = CaptureArtifact(id); break;
             case "ready": Ready = true; if ((first ?? File) is { } f) { first = null; Open(f); } else if (resume && quiet++ == 0) Tell(new { @do = "resume" }); if (!Program.Test && ActiveForm == this) view.Focus(); break;
             case "pick": BeginInvoke(() => { if (!IsDisposed) Give(id, PickFile(this)); }); break; // not inside the page's call: a dialog keeps its own message loop
             case "folder": var at = S("path"); BeginInvoke(() => { if (!IsDisposed) Tell(new { id, path = PickFolder(this, at) }); }); break;

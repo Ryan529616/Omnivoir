@@ -84,6 +84,7 @@ export function quoteHtml(s, tex, most = 1e9) {
 }
 /** Part of the document or of an answer that a question is about. `ed` names the edition of a lesson. */
 export function aboutHtml(q, ed = '') {
+  if(q?.segments?.length)return q.segments.map(part=>`<small><button type="button" class="qp" data-page="${esc(part.n)}" data-ed="${esc(ed)}" title="回到原文">${document.documentElement.lang.startsWith('en')?'p. '+esc(part.n):'第 '+esc(part.n)+' 頁'}　${quoteHtml(part.text,ed||q.look,88)}</button></small>`).join('');
   if (!q) return ''; if (q.from === 'map') return `<small><button type="button" class="qp" title="回到心智圖">心智圖：「${esc(q.names)}」</button></small>`; const s = `${q.page ? `第 ${q.page} 頁：` : q.from === 'marks' ? '螢光筆畫的重點：' : '回答裡的：'}「${quoteHtml(q.text, ed || q.look || (!q.page && q.from !== 'marks'), 140)}」`;
   return `<small>${q.page ? `<button type="button" class="qp" data-page="${q.page}" data-ed="${esc(ed)}" title="回到原文">${s}</button>` : s}</small>`;
 }
@@ -106,6 +107,13 @@ export function readHtml(r) {
 
 function sentHtml(t) {
   const s = t.sent || {}, kg = s.kg || [];
+  if(Array.isArray(s.excerpts)){
+    const en=document.documentElement.lang.startsWith('en');
+    const labels=en?{body:'Passage',caption:'Caption',eq:'Equation',table:'Table'}:{body:'正文',caption:'圖說',eq:'公式',table:'表格'};
+    const list=[en?'Crop':'框圖',...s.excerpts.map(x=>labels[x.kind]+' p.'+x.n)];
+    if(t.quote)list.push(en?'Quoted reply':'回答引用');
+    return '<p>'+esc(list.join(' · '))+'</p><p>'+esc(modelName(t.model))+' · '+Math.round((t.ms||0)/1000)+' s</p>';
+  }
   const parts = [s.textLayer ? '框選圖、框內與附近文字、本頁文字' : '框選圖（此頁沒有文字層）', s.caption && '圖說', s.otherPages?.length && `第 ${s.otherPages.join('、')} 頁的相關段落`].filter(Boolean).join('、');
   const pages = kg.map(k => `<li>${esc(k.title)} ${statusTag(k.status)}</li>`).join('');
   return `<p>送出：${esc(parts)}。</p>${kg.length ? `<p>${FOUND.list}</p><ul>${pages}</ul>` : FOUND.none}<p>${esc(modelName(t.model))}，${t.mode ? MODE[t.mode] + '，' : ''}${Math.round((t.ms || 0) / 1000)} 秒</p>`;

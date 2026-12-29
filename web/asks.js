@@ -24,8 +24,9 @@ export function setupAsks(o) {
     html(n, pg, s) {
       const d = o.doc(), out = []; if (d !== of) { of = d; known = new Map(); } const map = known;
       for (const q of o.list(n)) {
-        if (!map.has(q.id)) { map.set(q.id, null); d.page(n).then(p => lineOf(p, q.text)).then(r => { if (known !== map || !r) return; map.set(q.id, r); o.repaint(n); }, () => { }); }
-        const r = map.get(q.id); if (!r) continue; const first = pg.toView(r.at, s), row = pg.toView(r.line, s), W = pg.w * s;
+        const key=n+':'+q.id;
+        if (!map.has(key)) { map.set(key, null); d.page(n).then(p => lineOf(p, q.text)).then(r => { if (known !== map || !r) return; map.set(key, r); o.repaint(n); }, () => { }); }
+        const r = map.get(key); if (!r) continue; const first = pg.toView(r.at, s), row = pg.toView(r.line, s), W = pg.w * s;
         const left = first.x + first.w / 2 < W / 2, x = left ? Math.max(2, row.x - SIZE - 6) : Math.min(W - SIZE - 2, row.x + row.w + 6), y = first.y + first.h / 2 - SIZE / 2, same = out.find(m => Math.abs(m.x - x) < SIZE && Math.abs(m.y - y) < SIZE - 4);
         if (same) same.qs.push(q); else out.push({ x, y, qs: [q] });
       }
@@ -39,6 +40,6 @@ export function listHtml(log, turns, now, ed) {
   let k = 0; const by = new Map(turns.map(t => [t.id, t]));
   return [...log.querySelectorAll('.u[data-u]')].map(u => {
     const t = by.get(u.dataset.u); if (!t) return ''; let deep = 0; for (let f = u.closest('.fu'); f; f = f.parentElement.closest('.fu')) deep++;
-    const q = t.quote; return `<button type="button" data-to="${esc(t.id)}" style="--d:${Math.min(deep, 3)}"${t.id === now ? ' aria-current="true"' : ''}><i>${deep ? '↳' : ++k}</i><span>${esc(t.question)}</span>${q ? `<em>${quoteHtml(q.text.replace(/\s+/g, ' '), t.ed || ed || (!q.page && q.from !== 'marks'), 80)}</em>` : ''}${q?.page ? `<small>第 ${q.page} 頁</small>` : ''}</button>`;
+    const q = t.quote; return `<button type="button" data-to="${esc(t.id)}" style="--d:${Math.min(deep, 3)}"${t.id === now ? ' aria-current="true"' : ''}><i>${deep ? '↳' : ++k}</i><span>${esc(t.question)}</span>${q ? `<em>${quoteHtml(q.text.replace(/\s+/g, ' '), t.ed || ed || (!q.page && q.from !== 'marks'), 80)}</em>` : ''}${q?.page ? `<small>第 ${esc(q.segments?.map(p=>p.n).join('、')||q.page)} 頁</small>` : ''}</button>`;
   }).join('');
 }

@@ -5,6 +5,7 @@ import path from 'path';
 import { config } from './config.mjs';
 import { InputError, checkId, newId, readJson, writeJson } from './store.mjs';
 import * as lessons from './lessons.mjs';
+import { workspaceOf } from './lesson-author.mjs';
 import { AgentError } from './agent/proc.mjs';
 import { say } from './locale.mjs';
 import { begin as blank, hear } from '../web/desk-job.js';
@@ -52,19 +53,21 @@ const shown = ({ q, at, model, text, steps, asks, lessons, wait }) => ({ q, at, 
 async function work(t, job, q, near, o) {
   const cast = j => { hear(job, j); for (const e of job.ears) e(j); };
   for (;;) {
-    const vendor = job.model.split(':')[0], turn = { id: newId(), at: new Date().toISOString(), question: q }, before = states(); let used = '';
+    const vendor = job.model.split(':')[0], turn = { id: newId(), at: new Date().toISOString(), question: q }, before = t.workspace ? null : states(); let used = '', created = '';
     cast({ job: { ...blank(q, turn.at, job.model), wait: job.wait } }); t.pending = { q, at: turn.at, model: job.model }; save(t);
-    const look = () => { const l = touched(before, used); if (JSON.stringify(l) !== JSON.stringify(job.lessons)) cast({ lessons: l }); }, timer = setInterval(look, 2500);
+    const look = () => { if (!before) return; const l = touched(before, used); if (JSON.stringify(l) !== JSON.stringify(job.lessons)) cast({ lessons: l }); }, timer = setInterval(look, 2500);
+    const teach = o.teaching?.(t.id,cast,job.ctl.signal,id=>{ created=id; used+='\n'+id; },t.workspace);
     try {
-      const old = t.session?.vendor === vendor ? t.session : null;
-      const r = await o.desk({ question: q, history: t.turns, near, model: job.model, signal: job.ctl.signal, onDelta: s => cast({ delta: s }), open: { ...o.handlers(cast), key: t.id, resume: old?.id, seen: old?.turns || 0, name: say(`KG Reader：${titleOf(t)}`), onUse: raw => { used += '\n' + clip(typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''), 3000); } } });
+      const old = !t.workspace && t.session?.vendor === vendor ? t.session : null;
+      const r = await o.desk({ question: q, history: t.turns, near, model: job.model, signal: job.ctl.signal, onDelta: s => cast({ delta: s }), open: { ...o.handlers(cast), teaching:teach?.binding, key: t.id, resume: old?.id, seen: old?.turns || 0, name: say(`KG Reader：${titleOf(t)}`), onUse: raw => { used += '\n' + clip(typeof raw === 'string' ? raw : JSON.stringify(raw ?? ''), 3000); } } });
       Object.assign(turn, { answer: r.answer, ms: r.ms, model: r.model, ...(r.steps?.length && { steps: r.steps }) }); if (r.session) t.session = { vendor, id: r.session, turns: t.turns.length + 1 };
     } catch (e) { // what was done and written until then stays, and so does the agent's session: it can be told to go on
       const known = e instanceof InputError || e instanceof AgentError; if (!known) console.error(turn.at, 'desk', e);
       Object.assign(turn, { answer: job.text.trim(), ms: Date.now() - Date.parse(turn.at), model: job.model, stopped: e.code === 'cancelled' ? 'you' : 'failed', ...(e.code !== 'cancelled' && { error: known ? e.message : o.broken }) }); const steps = job.steps.slice(-60).map(({ id, ...s }) => s); if (steps.length) turn.steps = steps;
       if (e.session) t.session = { vendor, id: e.session, turns: t.turns.length + 1 }; job.wait = [];
-    } finally { clearInterval(timer); }
-    const made = await finished(before, used + '\n' + turn.answer), named = files(turn.answer); if (made.length) turn.lessons = made; if (named.length) turn.files = named;
+    } finally { clearInterval(timer); teach?.dispose(); }
+    const made = before ? await finished(before, used + '\n' + turn.answer) : created ? [{...lessons.glance(created),fresh:true}] : [];
+    const named = t.workspace ? [] : files(turn.answer); if (made.length) turn.lessons = made; if (named.length) turn.files = named;
     delete t.pending; t.turns.push(turn); save(t); if (!job.wait.length) return;
     cast({ turn: spoken(turn) }); q = job.wait.shift();
   }
@@ -72,8 +75,20 @@ async function work(t, job, q, near, o) {
 /** Begins with a question, or puts it behind the one that is being answered. `near`: the files the user opened last. @returns {boolean} whether it began */
 export function ask(b, o) {
   const id = checkId(b.id), q = clip(b.question, config.maxDeskChars).trim(); if (!q) throw new InputError('請先輸入問題。');
-  const running = jobs.get(id); if (running) { running.wait.push(q); for (const e of running.ears) e({ wait: running.wait }); return false; }
-  const t = read(id) || { v: 1, id, createdAt: new Date().toISOString(), turns: [] }, near = (Array.isArray(b.near) ? b.near : []).slice(0, 12).map(f => ({ name: clip(f?.name, 200), path: clip(f?.path, 500) })).filter(f => f.name);
+  let workspace;
+  if (b.workspace != null) {
+    if (!o.teaching) throw new InputError('請在一般模式啟用工作區教學。');
+    const ws = workspaceOf(b.workspace.id);
+    if (ws.name !== b.workspace.name) throw new InputError('工作區已更名，請重新選擇。');
+    workspace = {id:ws.id,name:ws.name};
+  }
+  const saved = read(id);
+  if (saved && (saved.workspace?.id !== workspace?.id || saved.workspace?.name !== workspace?.name))
+    throw new InputError('對話的工作區不同，請從工作區另開教學對話。');
+  const running = jobs.get(id);
+  if (running && workspace) throw new InputError('請等這次教材提案結束後，再送出下一次要求。');
+  if (running) { running.wait.push(q); for (const e of running.ears) e({ wait: running.wait }); return false; }
+  const t = saved || { v: 1, id, createdAt: new Date().toISOString(), turns: [], ...(workspace && {workspace}) }, near = !workspace && Array.isArray(b.near) ? b.near.slice(0,12).map(f => ({ name: clip(f?.name, 200), path: clip(f?.path, 500) })).filter(f=>f.name) : [];
   const job = { ...blank(q, new Date().toISOString(), String(b.model || '')), ears: new Set(), ctl: new AbortController() }; jobs.set(id, job);
   job.done = work(t, job, q, near, o).catch(e => console.error(new Date().toISOString(), 'desk', e)).finally(() => { jobs.delete(id); }); return true;
 }

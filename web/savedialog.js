@@ -42,7 +42,31 @@ export function setupSave(dlg, { now, done, toast, pictures }) {
       doc.bytes().then(b => withMarks(b, doc.slides || doc.sha256, rec.marks)).then(b => { out = b; if (dlg.open && q('.ways')) { ready(true); q('.sp').textContent = ''; q('[data-w=as]').focus(); } }, x => { if (dlg.open && q('.ways')) error(x instanceof SaveError ? x.message : '畫線存不進這份 PDF。'); });
     });
   }
+  /** The window closes with other tabs whose highlights are not in their PDF. @returns {Promise<boolean>} close it all the same */
+  const others = names => new Promise(ok => {
+    dlg.className = 'sm';
+    dlg.innerHTML = `<h2>其他分頁的畫線還沒存進 PDF<button class="sq" data-w="back" aria-label="關閉">${icon('close')}</button></h2><div class="bd">
+      <p>${names.slice(0, 6).map(n => `「${esc(n)}」`).join('、')}${names.length > 6 ? `等 ${names.length} 份` : ''}。不存也沒關係，畫線會留在閱讀器裡，下次打開還在。</p></div>
+      <div class="ft"><span class="sp"></span><button type="button" class="ln" data-w="back">回去存</button><button type="button" class="pri" data-w="close">先不存，關閉視窗</button></div>`;
+    let answer = false;
+    dlg.onclose = () => { dlg.onclose = dlg.onclick = null; dlg.innerHTML = ''; ok(answer); };
+    dlg.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w) { answer = w === 'close'; dlg.close(); } };
+    dlg.showModal(); dlg.querySelector('.pri').focus();
+  });
+  /** The tab is closed, but its document does not open any more. @returns {Promise<boolean>} close it all the same */
+  const gone = name => new Promise(ok => {
+    if (dlg.open) return ok(false);
+    dlg.className = 'sm';
+    dlg.innerHTML = `<h2>這份文件打不開<button class="sq" data-w="back" aria-label="關閉">${icon('close')}</button></h2><div class="bd">
+      <p>「${esc(name)}」可能已移走或改名，畫線現在存不進 PDF。畫線會留在閱讀器裡，下次打開這份文件還在。</p></div>
+      <div class="ft"><span class="sp"></span><button type="button" class="ln" data-w="back">留著分頁</button><button type="button" class="pri" data-w="close">關閉分頁</button></div>`;
+    let answer = false;
+    dlg.onclose = () => { dlg.onclose = dlg.onclick = null; dlg.innerHTML = ''; ok(answer); };
+    dlg.onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w) { answer = w === 'close'; dlg.close(); } };
+    dlg.showModal(); dlg.querySelector('.pri').focus();
+  });
   return {
+    others, gone,
     get busy() { return !!running; },
     /** Only one of these at a time; whoever asks meanwhile gets the same answer. */
     ask: why => (running ??= ask(why).finally(() => { running = null; })),

@@ -1,0 +1,44 @@
+#pages.desk-area-picking .pg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  cursor: crosshair;
+  user-select: none;
+  pointer-events: auto;
+}
+#pages.desk-area-picking .pg > .desk-area-box {
+  position: absolute;
+  inset: auto;
+  z-index: 41;
+  pointer-events: none;
+  border: 2px solid var(--acc);
+  background: color-mix(in srgb, var(--acc) 13%, transparent);
+  box-shadow: 0 0 0 1px var(--paper);
+}
+#stage > .desk-area-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  translate: -50%;
+  z-index: 10;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 4px 5px 4px 14px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--lift);
+  font-size: 13px;
+  pointer-events: none;
+}
+#stage > .desk-area-hint button {
+  color: var(--acc);
+  pointer-events: auto;
+  padding: 0 8px;
+  flex: none;
+}

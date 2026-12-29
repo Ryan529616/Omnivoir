@@ -8,6 +8,8 @@ import { spawn } from 'child_process';
 import { config, ROOT } from './config.mjs';
 import { settings, change, defaults, ANSWERS, PENS } from './settings.mjs';
 import { relevel } from './agent/live.mjs';
+import { teachingTurn, canPresent, present, respond } from './teaching.mjs';
+import { referenceOf } from './lesson-author.mjs';
 import { openVoice, voiceCheck } from './agent/voice.mjs';
 import { hasRecognizer, transcribe } from './agent/transcribe.mjs';
 import { hasSpeaker, synthesize } from './agent/synthesize.mjs';
@@ -18,6 +20,7 @@ import * as slides from './slides.mjs';
 import * as lessons from './lessons.mjs';
 import * as shelves from './shelves.mjs';
 import * as backup from './backup.mjs';
+import {transferRoutes} from './transfer.mjs';
 import * as sync from './sync.mjs';
 import { choose, inLanguage, language, say, LANGUAGES, MAC } from './locale.mjs';
 import { tidy, way } from './mindmap.mjs';
@@ -28,21 +31,56 @@ import * as lab from './lab.mjs';
 import * as discovery from './discovery.mjs';
 import * as concepts from './concepts.mjs';
 import * as desk from './desk.mjs';
+import * as artifacts from './artifacts.mjs';
+import { framePage, frameHeaders } from './artifact-frame.mjs';
+import * as plugins from './plugins.mjs';
+import * as papers from './papers.mjs';
+import * as arxiv from './arxiv.mjs';
 
 const { InputError } = store;
+
+// A present but empty list deliberately means crop-only. Never fall through
+// to ordinary automatic context when the last excerpt is unchecked.
+function checkedExcerpts(rows,pages){
+  if(!Array.isArray(rows)||rows.length>8||!Number.isSafeInteger(pages)||pages<1)throw new InputError('附加範圍格式不對。');
+  let size=0;
+  const seen=new Set();
+  return rows.map(row=>{
+    const {n,kind,text}=row||{};
+    if(!Number.isSafeInteger(n)||n<1||n>pages||!['caption','body','table','eq'].includes(kind)||
+       typeof text!=='string'||!text.trim()||text.length>1000||(size+=text.length)>2700)
+      throw new InputError('附加的文字或頁碼不符合範圍。');
+    const key=n+' '+kind+' '+text;
+    if(seen.has(key))throw new InputError('附加的文字重複。');
+    seen.add(key);
+    return {n,kind,text};
+  });
+}
 const TOKEN = crypto.randomBytes(32).toString('base64url');
 let port = config.port, active = 0;
 
 /* ---------- static files: fixed roots, nothing else is served ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.pfb': 'application/octet-stream', '.bcmap': 'application/octet-stream', '.wasm': 'application/wasm', '.icc': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.gz': 'application/octet-stream', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.pfb': 'application/octet-stream', '.bcmap': 'application/octet-stream', '.wasm': 'application/wasm', '.icc': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const NM = path.join(ROOT, 'node_modules');
-const MOUNTS = [['/vendor/pdfjs/', path.join(NM, 'pdfjs-dist')], ['/vendor/katex/', path.join(NM, 'katex/dist')], ['/', path.join(ROOT, 'web')]];
+const MOUNTS = [
+  ['/vendor/fflate/', path.join(NM,'fflate/esm')],
+  ['/vendor/ocr/', path.join(NM,'tesseract.js/dist')],
+  ['/vendor/ocr-core/', path.join(NM,'tesseract.js-core')],
+  ['/vendor/pdfjs/', path.join(NM, 'pdfjs-dist')], ['/vendor/katex/', path.join(NM, 'katex/dist')], ['/', path.join(ROOT, 'web')]];
 function staticFile(urlPath) {
   let p; try { p = decodeURIComponent(urlPath); } catch { return null; }
   if (p.includes('\0') || p.includes('\\')) return null;
+  const lang = /^\/vendor\/ocr-data\/(eng|chi_tra)\.traineddata\.gz$/.exec(p)?.[1];
+  if (lang) {
+    const asset = path.join(NM, '@tesseract.js-data', lang, '4.0.0_best_int', lang+'.traineddata.gz');
+    return fs.existsSync(asset) ? asset : null;
+  }
   const [prefix, dir] = MOUNTS.find(([m]) => p.startsWith(m));
   const f = path.resolve(dir, './' + p.slice(prefix.length));
   if (!f.startsWith(dir + path.sep) || !TYPES[path.extname(f)]) return null;
+  // The library uses books.js and link.js independently of the optional studio.
+  const local=path.relative(path.join(ROOT,'web'),f).split(path.sep).join('/').toLowerCase();
+  if(!config.glasses && local.startsWith('glasses/') && !['glasses/books.js','glasses/link.js'].includes(local))return null;
   try { if (!fs.statSync(f).isFile()) return null; } catch { return null; }
   return f;
 }
@@ -58,6 +96,8 @@ function refuse(req, url) {
   const site = req.headers['sec-fetch-site'];
   const pageLoad = url.pathname === '/' && req.method === 'GET' && req.headers['sec-fetch-mode'] === 'navigate' && req.headers['sec-fetch-dest'] === 'document';
   if (site && !['same-origin', 'none'].includes(site) && !pageLoad) return 'site';
+  // Tool credentials are accepted only on this write-only proposal endpoint.
+  if (url.pathname === '/api/teaching/present') return req.method==='POST' && canPresent(req.headers['x-kgr-teach']) ? null : 'token';
   if (url.pathname.startsWith('/api/') && !same(req.headers['x-kgr-token'], TOKEN)) return 'token';
   return null;
 }
@@ -147,7 +187,20 @@ const outdated = () => { try { return CODE().some(f => fs.statSync(f).mtimeMs > 
 const lessonNow = async id => { const ver = lessons.version(id); return { ...await lessons.load(id), ver }; };
 
 /* ---------- api ---------- */
+function deskOptions(b,visit) {
+  const reference=b.workspace ? referenceOf(b.reference) : undefined;
+  return { desk:agent.desk, handlers:openWith, broken:BROKEN,
+    teaching:b.teach===true && visit!=='none'
+      ? (key,cast,abort,created,workspace)=>teachingTurn(key,port,visit,cast,abort,created,workspace,reference) : null };
+}
 const api = {
+  'GET /api/artifacts': () => artifacts.list(),
+  'POST /api/artifacts/get': b => artifacts.get(b.id),
+  'POST /api/artifacts/create': b => artifacts.create(b),
+  'POST /api/artifacts/change': b => artifacts.change(b),
+  'POST /api/artifacts/delete': b => artifacts.remove(b),
+  'POST /api/artifacts/ask': (b,res) => withCall(res, signal=>artifacts.ask(b,agent.designArtifact,signal,decodeImage)),
+  ...transferRoutes,
   'POST /api/voice/check': (_,res) => withCall(res, voiceCheck),
   'POST /api/voice/local': () => ({available:hasRecognizer(),speaker:hasSpeaker()}),
   'POST /api/voice/synthesize': (b,res) => withCall(res,signal=>synthesize(b,signal)),
@@ -215,6 +268,10 @@ const api = {
   'POST /api/discover/catalog': discovery.catalog,
   'POST /api/discover/search': discovery.search,
   'POST /api/discover/pdf': async (b, res) => send(res, 200, await discovery.pdf(b.ref), 'application/pdf'),
+  /* plugins, and the papers they propose */
+  'GET /api/plugins': async () => plugins.all(), 'POST /api/plugins/add': plugins.add, 'POST /api/plugins/change': plugins.change, 'POST /api/plugins/remove': async b => plugins.remove(b), 'POST /api/plugins/form': plugins.form, 'POST /api/plugins/fill': plugins.fill,
+  'GET /api/papers': papers.list, 'GET /api/papers/job': async () => papers.now(), 'POST /api/papers/more': async b => papers.more(b), 'POST /api/papers/stop': async () => papers.stop(),
+  'POST /api/papers/mark': papers.mark, 'POST /api/papers/opened': papers.opened, 'POST /api/papers/pdf': papers.pdf,
   'GET /api/notes': async () => { await notes.refresh(true); return { notes: notes.notesNow(), usual: notes.usual() }; },
   'POST /api/notes': async b => { const s = change({ notes: notes.usable(b.folder) }); await notes.refresh(true); return { settings: s, notes: notes.notesNow() }; },
   'POST /api/note': async (b, res, visit) => {
@@ -275,27 +332,57 @@ const api = {
     let old; try { old = store.find(b.doc.sha256, b.box.id, null, visit).box; } catch (e) { if (e.code !== 'gone') throw e; }
     const mode = modeOf(old?.turns[0] || b); if (mode === 'normal' && b.mode === 'private') throw new InputError('這張圖先前是用一般模式問的，匿名要重新框一次。'); // a box stays in the way it was begun, like a conversation
     const img = decodeImage(old ? store.cropData(b.doc.sha256, old.id, visit).buf.toString('base64') : b.image);
-    const c = b.ctx || {}, history = old?.turns || [], last = history.at(-1)?.answer;
+    const excerpts=b.excerpts===undefined?null:checkedExcerpts(b.excerpts,b.doc.pages);
+    if(excerpts&&mode!=='normal')throw new InputError('匿名模式不附加關聯段落。');
+    const isolated=!!b.isolated||!!excerpts;
+    const c = excerpts?{}:b.ctx || {}, history = isolated ? [] : old?.turns || [], last = history.at(-1)?.answer;
     const ctx = {
       page: +b.box.page || 1, noTextLayer: !!b.box.noTextLayer,
       boxText: clip(c.boxText, 2000), nearText: clip(c.nearText, 2000), caption: clip(c.caption, 800),
       pageText: clip(c.pageText, config.maxPageTextChars), otherText: clip(c.otherText, config.maxOtherTextChars),
     };
+    if(excerpts){
+      ctx.selected=true;
+      ctx.otherText=excerpts.map(x=>'[p.'+x.n+' · '+x.kind+']\n'+x.text).join('\n\n');
+    }
     // what to look up in the notes: the question, what the box says, and what was read there before
     const kgQuery = [question, quote, correction, ctx.caption, ctx.boxText, last ? last.read.labels.join(' ') : ctx.nearText].join(' ');
-    ctx.kg = settings().kg && mode === 'normal' ? await notes.searchNotes(kgQuery, 3) : [];
+    ctx.kg = !isolated && settings().kg && mode === 'normal' ? await notes.searchNotes(kgQuery, 3) : [];
     return inLines(res, async (tell, signal) => {
-      const r = await agent.explain({ image: img.buf.toString('base64'), mime: img.mime, question, quote, correction, ctx, history, model: b.model, signal, open: mode === 'normal' ? openWith(tell) : null });
+      const r = await agent.explain({ isolated, image: img.buf.toString('base64'), mime: img.mime, question, quote, correction, ctx, history, model: b.model, signal, open: mode === 'normal' && !isolated ? openWith(tell) : null });
       const turn = {
         id: store.newId(), at: new Date().toISOString(), question: question || say('讀錯了，重新解釋'), ...(correction ? { correction } : {}), ...(quote ? { quote: { text: quote, from: 'answer' } } : {}), mode,
         answer: r.answer, layerWarning: r.layerWarning, ms: r.ms, model: r.model, ...(r.steps?.length ? { steps: r.steps } : {}),
-        sent: { textLayer: !ctx.noTextLayer, caption: ctx.caption, otherPages: Array.isArray(c.otherPages) ? c.otherPages.map(Number).filter(Number.isFinite).slice(0, 5) : [], kg: ctx.kg.map(({ title, path: p, status, rid }) => ({ title, path: p, status, rid })) },
+        sent: excerpts?{excerpts:excerpts.map(({n,kind})=>({n,kind}))}:{ textLayer: !ctx.noTextLayer, caption: ctx.caption, otherPages: Array.isArray(c.otherPages) ? c.otherPages.map(Number).filter(Number.isFinite).slice(0, 5) : [], kg: ctx.kg.map(({ title, path: p, status, rid }) => ({ title, path: p, status, rid })) },
       };
       return { box: store.addTurn({ doc: b.doc, box: b.box, image: img.buf, ext: img.ext, turn, visit, keep: mode === 'normal' || settings().keepPrivate }), turnId: turn.id };
     });
   },
 
   // Whole-document question. JSON lines: {delta} while the model writes, {step}, {ask}, {asked} while 一般 works, then {chat, turnId} or {error}.
+  'POST /api/teaching/project': async (b,res) => {
+    const {question,model}=b;
+    if(typeof question!=='string'||!question.trim()||question.length>2000||!Array.isArray(b.evidence)||!b.evidence.length||b.evidence.length>5)throw new InputError('請選取專案依據。');
+    const evidence=b.evidence.map(({label,text,condition},index)=>{
+      if(![label,text,condition].every(x=>typeof x==='string')||!text.trim()||label.length>120||text.length>4000||condition.length>1000)throw new InputError('專案條目格式不對。');
+      return {reference:index+1,label,text,condition};
+    });
+    return inLines(res,(_,signal)=>agent.projectAnswer({question,evidence,model,signal}));
+  },
+  'POST /api/teaching/feedback': async (b,res) => {
+    const {question,response,model}=b;
+    if(typeof question!=='string'||!question.trim()||question.length>2000||typeof response!=='string'||!response.trim()||response.length>4000)throw new InputError('請確認這題與你的作答。');
+    return inLines(res,(_,signal)=>agent.feedback({question,response,model,signal}));
+  },
+  'POST /api/reading/excerpt': async (b,res) => {
+    const question=clip(b.question,config.maxQuestionChars).trim(), text=clip(b.text,16000).trim();
+    if(!question||!text)throw new InputError('請選取一段原文並輸入問題。');
+    return inLines(res,async(tell,signal)=>{
+      const result=await agent.chat({isolated:true,hush:true,quick:true,open:null,model:b.model,question,
+        name:'Excerpt',total:1,page:1,pages:[{n:1,text}],omitted:0,signal,onDelta:s=>tell({delta:s})});
+      return {answer:result.answer};
+    });
+  },
   'POST /api/chat': async (b, res, visit) => {
     const question = clip(b.question, config.maxQuestionChars).trim(); if (!question) throw new InputError('請先輸入問題。');
     store.checkSha(b.doc?.sha256); store.checkId(b.chatId);
@@ -305,31 +392,63 @@ const api = {
     if (!pages.length && !images.length) throw new InputError('沒有收到文件內容，請重新開檔。');
     const page = +b.page || 1, omitted = Math.max(0, (+b.doc.pages || 1) - new Set([...pages.map(p=>p.n), ...images.map(i=>i.page)]).size);
     const quote = b.quote?.text ? { ...(+b.quote.page ? { page: +b.quote.page } : { from: ['marks', 'map'].includes(b.quote.from) ? b.quote.from : 'answer' }), text: clip(b.quote.text, 6000), ...(/^[\w-]{1,60}$/.test(b.quote.in || '') && !+b.quote.page ? { in: b.quote.in, at: Math.max(0, Math.trunc(+b.quote.at) || 0) } : {}), ...(b.quote.from === 'map' && !+b.quote.page && { names: clip(b.quote.names, 300), nodes: (Array.isArray(b.quote.nodes) ? b.quote.nodes : []).filter(x => /^n\d{1,6}$/.test(x)).slice(0, 60) }) } : null, look = b.doc.kind === 'lesson' && Array.isArray(b.look) ? b.look.filter(x => /^[\w-]{1,60}$/.test(x)).slice(0, 5) : [];
+    if(b.quote?.segments!=null){
+      const parts=b.quote.segments,invalid=()=>{throw new InputError('跨頁選文已變更，請重新選取。');};
+      if(!quote?.page||!Array.isArray(parts)||parts.length<2||parts.length>Math.min(3000,b.doc.pages)||parts[0]?.n!==quote.page)invalid();
+      let last=0;
+      quote.segments=parts.map(p=>{
+        if(!Number.isInteger(p?.n)||p.n<=last||p.n>b.doc.pages||typeof p.text!=='string'||!p.text.trim())invalid();
+        last=p.n;return {n:p.n,text:p.text};
+      });
+      if(quote.segments.map(p=>p.text).join(' ')!==quote.text)invalid();
+    }
+    if(b.quote?.discussion!=null){
+      const key=b.quote.discussion;
+      const selected=quote?.segments||[{n:page,text:quote?.text}];
+      if(!b.isolated||typeof key!=='string'||!/^[a-z0-9]{6,40}$/.test(key)||
+        !Number.isInteger(quote?.page)||quote.page!==page||page<1||page>b.doc.pages||
+        images.length||pages.length!==selected.length||pages.some((p,i)=>p.n!==selected[i].n||p.text!==selected[i].text))
+        throw new InputError('請重新選取要討論的原文。');
+      quote.discussion=key;
+      if(b.doc.kind==='lesson'&&typeof b.quote.block==='string'&&/^[a-zA-Z][\w-]{0,40}$/.test(b.quote.block))quote.block=b.quote.block;
+    }
     // a conversation about a lesson goes on in the record it was begun in, also when another edition is open by now
     const eds = b.doc.kind === 'lesson' ? lessons.records(b.doc.lesson) : [], ed = eds.find(r => r.sha === b.doc.sha256)?.kind, home = eds.some(r => r.sha === b.home) ? b.home : b.doc.sha256, homeEd = eds.find(r => r.sha === home)?.kind;
     const chat = store.getChat(home, b.chatId, visit), all = chat?.turns || [], replace = b.replace && all.at(-1)?.id === b.replace ? b.replace : '';
     if (quote?.in && !all.some(t => t.id === quote.in)) { delete quote.in; delete quote.at; } // the words of an answer that is still there
     if (b.replace && !replace) throw new InputError('只能改最後一題，請重新整理頁面。', 'gone');
-    const mode = modeOf(chat || b), history = replace ? all.slice(0, -1) : all, vendor = String(b.model || '').split(':')[0];
+    const mode=modeOf(chat||b), previous=replace?all.slice(0,-1):all, vendor=String(b.model||'').split(':')[0];
+    // Keep focused exchanges out of general agent sessions. Only contiguous turns under
+    // the same attachment can be used as context, and never for private or one-off calls.
+    const history=b.isolated?[]:previous.filter(t=>!t.quote?.discussion);
+    if(quote?.discussion&&b.continuePassage===true&&mode==='normal'){
+      quote.contextual=true;
+      for(let i=previous.length-1;i>=0&&history.length<4;i--){
+        const t=previous[i],q=t.quote;
+        if(t.mode!==mode||t.ed!==ed||!q?.contextual||q.discussion!==quote.discussion||q.text!==quote.text||q.page!==page||q.block!==quote.block||JSON.stringify(q.segments)!==JSON.stringify(quote.segments))break;
+        history.unshift({question:clip(t.question,2000),answer:clip(t.answer,4000)});
+      }
+    }
     // a changed last question starts a new session of the agent, which must not know the old answer
     const session = !replace && chat?.session?.vendor === vendor ? { ed: homeEd, ...chat.session } : null;
-    const kg = settings().kgPaper && mode === 'normal' ? await notes.searchNotes([question, question, quote?.text].join(' '), 3) : [];
+    const kg = !b.isolated && settings().kgPaper && mode === 'normal' ? await notes.searchNotes([question, question, quote?.text].join(' '), 3) : [];
     return inLines(res, async (tell, signal) => {
-      const useOpen = mode === 'normal' && b.quick !== true; if (replace) agent.restart(b.chatId);
-      const r = await agent.chat({ edition: ed && { now: ed, first: homeEd, names: lessons.EDITIONS }, name: clip(b.doc.name, 260), total: +b.doc.pages || 1, about: b.doc.kind === 'lesson' ? lessons.about(b.doc.lesson, useOpen) : '', pages, omitted, images, page, quote, question, history, kg, model: b.model, quick: b.quick === true, hush: mode === 'private', signal, onDelta: s => tell({ delta: s }),
+      const useOpen = !b.isolated && mode === 'normal' && b.quick !== true; if (replace) agent.restart(b.chatId);
+      const r = await agent.chat({ isolated:!!b.isolated, edition: !b.isolated && ed && { now: ed, first: homeEd, names: lessons.EDITIONS }, name: b.isolated ? 'Document' : clip(b.doc.name, 260), total: +b.doc.pages || 1, about: !b.isolated && b.doc.kind === 'lesson' ? lessons.about(b.doc.lesson, useOpen) : '', pages, omitted, images, page, quote, question, history, kg, model: b.model, quick: b.quick === true, hush: b.isolated || mode === 'private', signal, onDelta: s => tell({ delta: s }),
         open: useOpen ? { ...openWith(tell), key: b.chatId, resume: session?.id, seen: session || { pages: [], images: [], turns: 0 }, name: say(`KG Reader：${clip(b.doc.name, 80)}`) } : null });
       const turn = { id: store.newId(), at: new Date().toISOString(), question, ...(quote ? { quote } : {}), ...(look.length ? { look } : {}), page, ...(ed && { ed }), mode, ...(b.quick === true && { quick: true }), answer: r.answer, ms: r.ms, model: r.model, ...(r.steps?.length ? { steps: r.steps } : {}),
-        sent: { text: pages.map(p => p.n), images: images.map(i => i.page), added: r.sent, omitted, ...(kg.length ? { kg: kg.map(({ title, status, rid }) => ({ title, status, rid })) } : {}) } };
+        sent: { text: pages.map(p => p.n), images: images.map(i => i.page), added: r.sent, omitted, ...(quote?.discussion&&{followUps:history.length}), ...(kg.length ? { kg: kg.map(({ title, status, rid }) => ({ title, status, rid })) } : {}) } };
       const saved = store.addChatTurn({ doc: home === b.doc.sha256 ? b.doc : { sha256: home, kind: 'lesson' }, chatId: b.chatId, turn, mode, session: r.session && { vendor, ...r.session }, replace, visit, keep: mode === 'normal' || settings().keepPrivate });
       return { chat: publicChat(saved), turnId: turn.id };
     });
   },
 
   /* The start page: conversations with the agent about no file in particular. JSON lines: {job} as it is now, then what happens, then {talk}. */
+  'POST /api/teaching/respond': (b,res,visit) => respond(b,visit),
   'GET /api/desk': async () => ({ list: desk.list() }),
   'POST /api/desk/open': async b => ({ talk: desk.get(b.id) }),
-  'POST /api/desk/ask': (b, res) => inLines(res, async (tell, signal) => { desk.ask(b, { desk: agent.desk, handlers: openWith, broken: BROKEN }); return desk.follow(b.id, tell, signal); }),
-  'POST /api/desk/more': async b => ({ began: desk.ask(b, { desk: agent.desk, handlers: openWith, broken: BROKEN }) }),
+  'POST /api/desk/ask': (b, res, visit) => inLines(res, async (tell, signal) => { desk.ask(b, deskOptions(b,visit)); return desk.follow(b.id, tell, signal); }),
+  'POST /api/desk/more': async (b,res,visit) => ({ began: desk.ask(b,deskOptions(b,visit)) }),
   'POST /api/desk/follow': (b, res) => inLines(res, (tell, signal) => desk.follow(b.id, tell, signal)),
   'POST /api/desk/stop': async b => desk.stop(b.id),
   'POST /api/desk/remove': async b => { const r = desk.remove(b.id); agent.restart(b.id); return r; },
@@ -356,7 +475,7 @@ const api = {
   'POST /api/dest': async (b, res, visit) => ({ box: store.setDest(b.sha, b.boxId, b.turnId, { understood: !!b.understood }, visit, false) }),
 
 };
-const HTTP = { input: 400, stale: 409, conflict: 409, network: 503, notes: 400, corrupt: 500, gone: 404, 'too-big': 413, busy: 429, auth: 503, missing: 503, limit: 429, timeout: 504, cancelled: 499, format: 502, failed: 502, unsafe: 500 };
+const HTTP = { input: 400, stale: 409, conflict: 409, network: 503, notes: 400, corrupt: 500, gone: 404, 'too-big': 413, busy: 429, auth: 503, missing: 503, limit: 429, timeout: 504, cancelled: 499, format: 502, failed: 502, unsafe: 500, plugin: 502 };
 
 const DENY = {
   token: '伺服器重新啟動過，請重新整理這一頁再試。', host: '不接受這個網址。', origin: '不接受其他網頁的要求。', site: '不接受其他網頁的要求。',
@@ -378,22 +497,35 @@ const server = http.createServer(async (req, res) => {
       const deck = url.pathname.match(/^\/api\/slides\/([a-f0-9]{64})$/);
       if (deck && req.method === 'GET') return send(res, 200, slides.pdf(deck[1]), 'application/pdf');
       if (deck && req.method === 'POST') { const quiet = beat(res); try { return send(res, 200, await slides.make(req, { sha: deck[1], name: url.searchParams.get('name') })); } finally { quiet(); } }
+      const text = req.method === 'GET' && url.pathname.match(/^\/api\/papers\/file\/([\dv.]{9,16})$/);
+      if (text) return send(res, 200, arxiv.file(text[1]), 'application/pdf');
+      if (url.pathname === '/api/teaching/present') {
+        const plan=await readBody(req);
+        return send(res,200,await present(req.headers['x-kgr-teach'],plan));
+      }
       const fn = api[`${req.method} ${url.pathname}`];
       if (!fn) return send(res, 404, { error: { code: 'none', message: say('沒有這個功能。') } });
       const visit = /^[a-z0-9]{6,40}$/.exec(req.headers['x-kgr-visit'] || '')?.[0] || 'none';
-      const out = await fn(req.method === 'POST' ? await readBody(req) : {}, res, visit); if (req.method === 'POST' && !/backup|place|shelves$|counts$|notes$|news$|doc$|^\/api\/(?:research|discover|voice)\//.test(url.pathname)) backup.touch();
+      const out = await fn(req.method === 'POST' ? await readBody(req) : {}, res, visit); if (req.method === 'POST' && !/^\/api\/artifacts\/get$|backup|place|shelves$|counts$|notes$|news$|doc$|^\/api\/(?:research|discover|voice|plugins|papers)\//.test(url.pathname)) backup.touch();
       return res.writableEnded ? undefined : send(res, 200, out);
     }
     if (req.method !== 'GET') return send(res, 405, { error: { code: 'none', message: say('不支援。') } });
     if (url.pathname === '/health') return send(res, 200, { app: 'kg-reader' });
+    if (url.pathname === '/artifact-frame') return send(res,200,framePage(),TYPES['.html'],frameHeaders);
+    if (/^\/samples\/sampling-(en|zh)\.pdf$/.test(url.pathname)) {
+      return send(res,200,fs.readFileSync(path.join(ROOT,'web',url.pathname)),'application/pdf');
+    }
     if (url.pathname === '/') {
       choose(config.language || settings().ui, req.headers['accept-language']);
-      return send(res, 200, inLanguage('web/index.html', fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8')).replace('%LANG%', language() === 'zh' ? 'zh-Hant' : language()).replace('%TOKEN%', TOKEN).replace('%SETTINGS%', () => attr(JSON.stringify({ settings: settings(), defaults: defaults(), has: { own: !!config.own, mac: MAC, notes: config.notes.name, maker: !!config.maker, talk: hasRecognizer(), lessons: !!config.maker || lessons.list().length > 0, answers: ANSWERS, languages: LANGUAGES, version: config.version } }))), TYPES['.html'], { 'Content-Security-Policy': CSP });
+      return send(res, 200, inLanguage('web/index.html', fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8')).replace('%LANG%', language() === 'zh' ? 'zh-Hant' : language()).replace('%TOKEN%', TOKEN).replace('%SETTINGS%', () => attr(JSON.stringify({ settings: settings(), defaults: defaults(), has: { own: !!config.own, glasses: config.glasses, mac: MAC, linux: process.platform === 'linux' && !MAC, notes: config.notes.name, maker: !!config.maker, talk: hasRecognizer(), lessons: !!config.maker || lessons.list().length > 0, answers: ANSWERS, languages: LANGUAGES, version: config.version } }))), TYPES['.html'], { 'Content-Security-Policy': CSP });
     }
     const sim = url.pathname.match(/^\/sim\/([a-z0-9-]{2,61})\/([\w-]+\.html)$/);
     if (sim) return send(res, 200, simPage(lessons.file(sim[1], 'sim', sim[2]).toString('utf8'), url.searchParams.get('lang')), TYPES['.html'], { 'Content-Security-Policy': SIM_CSP, 'X-Frame-Options': 'SAMEORIGIN' });
     const f = staticFile(url.pathname);
     if (!f) return send(res, 404, 'not found', 'text/plain');
+    if (url.pathname === '/glasses/index.html') return send(res,200,fs.readFileSync(f),TYPES['.html'],{
+      'X-Frame-Options':'SAMEORIGIN','Content-Security-Policy':"frame-ancestors 'self'; object-src 'none'; base-uri 'none'"
+    });
     if (url.pathname.startsWith('/vendor/')) return send(res, 200, fs.readFileSync(f), TYPES[path.extname(f)], { 'Cache-Control': 'private, max-age=86400' });
     send(res, 200, path.extname(f) === '.js' ? inLanguage('web' + url.pathname, fs.readFileSync(f, 'utf8')) : fs.readFileSync(f), TYPES[path.extname(f)]);
   } catch (e) {

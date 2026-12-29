@@ -2,3 +2,4 @@ node_modules/
 data/
 tmp/
 app/out/
+mac/out/

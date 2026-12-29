@@ -8,7 +8,7 @@ import { TAG } from './lang.js';
 import * as files from './recent.js';
 import { setupConcepts } from './concepts.js';
 
-const $ = i => document.getElementById(i), INNER = 'application/x-kgr', SORTS = { at: '先列新加入的', name: '照名稱排' }, LOOSE = '-', FEW = 8; // LOOSE: in the place of a workspace's id, for the files that are in none
+const $ = i => document.getElementById(i), INNER = 'application/x-kgr', SORTS = { at: '先列新加入的', name: '照名稱排' }, LOOSE = '-', FEW = 8, MANY = 60; // LOOSE: in the place of a workspace's id, for the files that are in none
 /** What a workspace keeps about a file from the list of recent ones, or about the one that is open. A lesson is one thing, whichever edition was read. */
 export const itemOf = o => (o.lesson || o.kind === 'lesson' ? { sha: 'lesson ' + (o.lesson?.id || o.id), name: o.name.replace(/\s*[（(][^（）()]*[）)]$/, ''), kind: 'lesson', pages: 0 } : { sha: o.sha || o.sha256, name: o.name, pages: o.pages, kind: o.kind || 'pdf', path: o.path || '' });
 /** Attributes of a row that can be dragged onto a workspace, and the button that asks for one. */
@@ -21,7 +21,9 @@ export function setupShelves(o) {
   let all = [], loose = [], few = FEW, taught = true; // everything this computer knows, and of that what is in no workspace, the last one used first
   let list = [], counts = {}, at = '', // `at`: the workspace on show below their names
       naming = null, dragging = null, face = 'files', // `face`: of the workspace on show, its files or the concepts of its lessons
-      folded = new Set(o.get('shelfShut', [])), sort = o.get('shelfSort', 'at'), from = null;
+      folded = new Set(o.get('shelfShut', [])), wide = new Set(), // wide: parts of a large workspace that are open
+      sort = o.get('shelfSort', 'at'), from = null;
+  let seenAt = '';
   const me = { on: false, load, paint, opened, dropped, over, close, show, open, groups, get at() { return at; } };
   const get = id => list.find(s => s.id === id), label = x => x.title || x.name, order = (a, b) => a.name.localeCompare(b.name, TAG, { numeric: true });
   const kids = up => list.filter(s => (s.up || '') === up).sort(order), below = id => [id, ...kids(id).flatMap(s => below(s.id))], many = id => new Set(below(id).flatMap(i => get(i).items.map(x => x.sha))).size;
@@ -53,9 +55,14 @@ export function setupShelves(o) {
     }).join('');
   }
   function paint() {
-    const now = document.activeElement, row = now?.closest?.('#ws [data-v]')?.dataset.v, was = now?.closest?.('[data-ws]')?.dataset.ws, top = col.closest('#hlist').scrollTop;
+    const now = document.activeElement, row = now?.closest?.('#ws [data-v]')?.dataset.v, was = now?.closest?.('[data-ws]')?.dataset.ws, top = col.closest('#hlist').scrollTop, up = col.scrollTop;
     col.innerHTML = `${branch('') || '<p class="by">把同一個主題的檔案放在一起，像資料夾一樣，可以分層。檔案留在原來的地方，不會搬走或複製。</p>'}${loose.length || at === LOOSE ? `<div class="wr${at === LOOSE ? ' on' : ''}"><button type="button" class="wn" data-at="${LOOSE}"${at === LOOSE ? ' aria-current="true"' : ''} title="還沒放進工作區的檔案">${icon('inbox')}<span>未分類</span><small>${loose.length || ''}</small></button></div>` : ''}<button type="button" class="nw0" data-new>${icon('plus')}新工作區</button>${!taught && o.teach() ? '<p class="by">要教材時，對 Claude Code 或 Codex 說「做教材：想學的主題」。寫好會列在「未分類」。</p>' : ''}`;
-    view.hidden = !at; if (at) paintView(); paintPane(); o.painted(some()); col.closest('#hlist').scrollTop = top;
+    view.hidden = !at; if (at) paintView(); paintPane(); o.painted(some()); col.closest('#hlist').scrollTop = top; col.scrollTop = up;
+    if (at !== seenAt) { // on a low window the names scroll by themselves: the one on show is among them
+      seenAt = at; const on = col.querySelector('.wr.on'), a = on?.getBoundingClientRect(), b = col.getBoundingClientRect();
+      if (a && b.height && (a.top < b.top || a.bottom > b.bottom)) col.scrollTop += a.top - b.top - (b.height - a.height) / 2;
+    }
+    o.workspaceChanged?.(me.current());
     if (naming) { const i = $('wsn'); i?.focus(); i?.select(); } else if (row && view.querySelector(`[data-v="${CSS.escape(row)}"] button`)) view.querySelector(`[data-v="${CSS.escape(row)}"] button`).focus({ preventScroll: true }); else if (was !== undefined) col.querySelector(`[data-ws="${was}"] .wn`)?.focus({ preventScroll: true });
   }
   /** Shows what is in a workspace. */
@@ -69,15 +76,24 @@ export function setupShelves(o) {
     view.innerHTML = `<div class="rh"><h2>未分類</h2>${l.length > 1 ? `<select class="pick" data-sort aria-label="排列">${Object.entries(by).map(([k, t]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}</div><div class="rl">${l.slice(0, few).map(x => { const { at: when, ...it } = x, own = x.kind !== 'lesson'; return `<div class="ri" data-v="${LOOSE} ${esc(x.sha)}" draggable="true" data-it="${esc(JSON.stringify(it))}">${o.row({ ...it, at: when }, counts[x.sha])}${putBtn.replace('sq put', own ? 'sq b2' : 'sq')}${own ? `<button type="button" class="sq" data-rm="${esc(x.sha)}" aria-label="從清單拿掉" title="從清單拿掉，不會刪檔案">${icon('close')}</button>` : ''}</div>`; }).join('') || `<div class="nil">${icon('check')}<h3>都分好了</h3><p>打開過、還沒放進工作區的檔案會列在這裡。</p></div>`}</div>${l.length > few ? `<button type="button" class="nx" data-rest>再看一些，還有 ${l.length - few} 份</button>` : ''}`;
   }
   function paintView() {
-    if (at === LOOSE) return paintLoose();
+    if (at === LOOSE) {
+      paintLoose();
+      o.catalog?.(loose.filter(x => x.kind === 'lesson').map(x => x.sha.slice(7)));
+      return;
+    }
     const s = get(at), up = []; for (let u = get(s.up); u; u = get(u.up)) up.unshift(u);
     const btns = x => `<button type="button" class="sq b2" data-name aria-label="改顯示的名稱" title="改顯示的名稱，檔名不會變">${icon('edit')}</button><button type="button" class="sq" data-out aria-label="從這個工作區拿掉" title="從這個工作區拿掉，不會刪檔案">${icon('close')}</button>`;
     const rows = s => sorted(s.items).map(x => `<div class="ri" data-v="${s.id} ${esc(x.sha)}" draggable="true" data-of="${s.id}" data-it="${esc(JSON.stringify(x))}">${o.row({ ...x, name: label(x) }, counts[x.sha])}${btns(x)}</div>`).join('');
-    const parts = below(s.id).slice(1).map(get).map(k => `<section data-ws="${k.id}"><h3><button type="button" data-at="${k.id}">${esc(names(k, s))}</button></h3><div class="rl">${rows(k) || '<p class="by none">還沒有檔案。</p>'}</div></section>`).join('');
+    const large = many(s.id) > MANY; // such as all the textbooks: their names, each opened by itself
+    const parts = below(s.id).slice(1).map(get).map(k => { const shut = large && !wide.has(k.id);
+      return `<section data-ws="${k.id}"><h3>${large ? `<button type="button" data-part aria-expanded="${!shut}">${icon('next')}<span>${esc(names(k, s))}</span><small>${k.items.length || ''}</small></button>` : `<button type="button" data-at="${k.id}">${esc(names(k, s))}</button>`}</h3>${shut ? '' : `<div class="rl">${rows(k) || '<p class="by none">還沒有檔案。</p>'}</div>`}</section>`; }).join('');
     const lessons = books(), two = lessons.length > 1, idea = two && face === 'ideas';
     view.dataset.ws = s.id;
     view.innerHTML = `<div class="rh">${up.length ? `<p class="cr">${up.map(u => `<button type="button" class="ln" data-at="${u.id}">${esc(u.name)}</button>`).join('')}</p>` : ''}<h2>${esc(s.name)}</h2>${many(s.id) > 1 && !idea ? `<select class="pick" data-sort aria-label="排列">${Object.entries(SORTS).map(([k, t]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}<button type="button" class="ln" data-add>${icon('plus')}加檔案</button>${two ? `<div class="fc" role="tablist" aria-label="看什麼">${[['files', '檔案'], ['ideas', '概念']].map(([k, t]) => `<button type="button" role="tab" data-face="${k}" aria-selected="${face === k}">${t}</button>`).join('')}</div>` : ''}</div>${idea ? ideas.html(lessons, inside().length - lessons.length) : `<div class="rl">${rows(s) || (parts ? '' : `<div class="nil">${icon('shelf')}<h3>還沒有檔案</h3><p>按「加檔案」一次選好幾份，或從檔案總管拖進來。「未分類」裡的檔案，拖到工作區的名稱上就放進去。</p></div>`)}</div>${parts}`}`;
+    o.catalog?.(lessons);
   }
+  me.current = () => { const s = get(at); return s && {id:s.id, name:s.name}; };
+  me.create = () => name('');
   /** What the picture on the right needs about one row. */
   me.look = r => { if (r.dataset.c) return ideas.look(r); const x = JSON.parse(r.dataset.it); return o.look({ ...x, title: x.title }, counts[x.sha], e => open(x, e)); };
   /** Coming here without having picked one: the first is as good as any. */
@@ -197,6 +213,7 @@ export function setupShelves(o) {
   function click(e) {
     const b = e.target.closest('button'); if (!b) return; const s = b.dataset, row = b.closest('[data-it]');
     if ('fold' in s) { const id = b.closest('[data-ws]').dataset.ws; if (!folded.delete(id)) folded.add(id); o.set('shelfShut', [...folded]); return paint(); }
+    if ('part' in s) { const id = b.closest('[data-ws]').dataset.ws; if (!wide.delete(id)) wide.add(id); paint(); return view.querySelector(`[data-ws="${id}"] [data-part]`)?.focus({ preventScroll: true }); }
     if ('more' in s) { menu.shelf = b.closest('[data-ws]').dataset.ws; const deep = depth(menu.shelf) >= 4; return pop(b, `${deep ? '' : `<button type="button" role="menuitem" data-m="sub">${icon('plus')}在裡面加一個</button>`}<button type="button" role="menuitem" data-m="name">${icon('edit')}改名</button><hr><button type="button" role="menuitem" data-m="drop">${icon('del')}刪除工作區</button>`); }
     if ('rm' in s) return files.drop(s.rm).then(o.again); if ('rest' in s) { few += 12; return paint(); }
     if ('face' in s) { face = s.face; if (face === 'ideas') ideas.stale(); paint(); return view.querySelector('[data-face][aria-selected=true]')?.focus({ preventScroll: true }); } if (ideas.click(b, at && at !== LOOSE ? books() : [])) return; const c = b.closest('[data-c]'); if (c) return o.mark(c);

@@ -40,7 +40,17 @@ export function pageSelection(view, host, words) {
     }
     if (tidy(text)) pages.push({ n, p, text: tidy(text), rects: strips(rects) });
   }
-  const text = pages.map(p => p.text).join(' ').slice(0, 6000); return text.length > 1 || (text && WIDE.test(text)) ? { text, pages } : null;
+  // The quotation has one 6000-character budget across all pages. Keep
+  // the original page boundaries even if the last excerpt is truncated.
+  const parts=[];let left=6000;
+  for(const p of pages){
+    if(left<1)break;
+    const text=p.text.slice(0,left).trimEnd();
+    if(!text)break;
+    parts.push({n:p.n,text});left-=text.length+1;
+  }
+  const text=parts.map(p=>p.text).join(' ');
+  return text.length>1 || (text && WIDE.test(text)) ? {text,pages,...(parts.length>1&&{segments:parts})} : null;
 }
 /** Marks made from a selection, one for each page it touches. */
 export const fromSelection = (sel, color, uid, scaleOf) => sel.pages.filter(x => x.p.pg && x.rects.length).map(({ n, p, text, rects, a }) => {

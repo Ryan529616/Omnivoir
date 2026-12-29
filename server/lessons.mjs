@@ -10,7 +10,7 @@ import katex from 'katex';
 import { config, ROOT } from './config.mjs';
 import { InputError } from './store.mjs';
 import { note } from './notes.mjs';
-import { KINDS, FACTS, SOURCES, BLOCKS, PARTS as CONTENT, context, fill, textsOf, uses, many, plotScope, withLets, run, compile, scope, solve } from '../web/lesson-core.js';
+import { KINDS, FACTS, SOURCES, BLOCKS, PARTS as CONTENT, context, fill, textsOf, uses, figsOf, many, plotScope, withLets, run, compile, scope, solve } from '../web/lesson-core.js';
 
 const ID = /^[a-z0-9][a-z0-9-]{1,60}$/, KEY = /^[A-Za-z][\w-]{0,40}$/, FILE = { image: /^[a-z0-9][\w-]{0,60}\.(svg|png|jpg|webp)$/i, sim: /^[a-z0-9][\w-]{0,60}\.html$/i };
 export const home = () => path.join(config.dataDir, 'lessons');
@@ -64,7 +64,7 @@ function pieces(base) {
   return out;
 }
 function usedBy(ed) {
-  const s = new Set(); for (const b of many(ed?.blocks)) { for (const u of uses(b)) s.add('f:' + u); if (b.t === 'fig') s.add('g:' + b.fig); for (const l of ['zh', 'en']) for (const t of textsOf(b, l)) for (const k of namesIn(t)) s.add('v:' + k); }
+  const s = new Set(); for (const b of many(ed?.blocks)) { for (const u of uses(b)) s.add('f:' + u); for (const g of figsOf(b)) if (g.fig) s.add('g:' + g.fig); for (const l of ['zh', 'en']) for (const t of textsOf(b, l)) for (const k of namesIn(t)) s.add('v:' + k); }
   return s;
 }
 /** What an edition has not caught up with: pieces it uses that changed since it was written, and facts that are new since then. */
@@ -94,10 +94,10 @@ const say = o => o?.zh || o?.en || '';
  * @param {{kind?:string, pdf?:boolean}} [o] kind: only this edition; pdf: also look up quotes in PDF files (slower)
  * @returns {Promise<{problems:{level:'error'|'warn', file:string, at:string, text:string}[]}>}
  */
-export async function check(id, { kind, pdf = false, off = [] } = {}) {
+export async function check(id, { kind, pdf = false, off = [], prepared } = {}) {
   const problems = [], { d } = files(id); let all;
   const note = (level, file, at, text) => problems.push({ level, file, at, text }), done = () => ({ problems: problems.sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1)) });
-  try { all = raw(id); } catch (e) { note('error', '', '', e.message); return done(); }
+  try { all = prepared ?? raw(id); } catch (e) { note('error', '', '', e.message); return done(); }
   const { base, eds } = all, B = 'base.json', bad = (at, t) => note('error', B, at, t), hint = (at, t) => note('warn', B, at, t);
   const both = (o, at, file = B) => { for (const l of ['zh', 'en']) if (!String(o?.[l] ?? '').trim()) note('error', file, at, l === 'zh' ? '少了中文' : '少了英文'); };
   const cx = context(base, null);
@@ -167,7 +167,10 @@ export async function check(id, { kind, pdf = false, off = [] } = {}) {
       if (!BLOCKS[k].includes(b.t)) { err(at, `${KINDS[k]}版沒有 ${b.t} 這種段落，可以用 ${BLOCKS[k].join('、')}`); continue; }
       for (const u of uses(b)) if (!ids.has(u)) err(at, `use 的 ${u} 不在底稿裡`);
       if (b.t === 'eq') { if (uses(b).length !== 1 || c.facts.get(uses(b)[0])?.t !== 'eq') err(at, 'eq 要用 use 指到底稿裡的一條公式'); continue; }
-      if (b.t === 'fig' && !base.figs?.[b.fig]) err(at, `底稿沒有 ${b.fig} 這張圖`);
+      for (const g of figsOf(b)) {
+        if (!g.fig || !base.figs?.[g.fig]) err(at, `底稿沒有 ${g.fig || '（未填）'} 這張圖`);
+        else if (b.t === 'q' && (g.zh !== undefined || g.en !== undefined)) both(g, `${at} 的圖 ${g.fig}`, F);
+      }
       if (b.t === 'list') { if (!many(b.items).length) err(at, 'items 是空的'); for (const x of many(b.items)) both(x, at, F); }
       else if (b.t === 'table') { if (!many(b.head).length || !many(b.rows).length) err(at, '表格要有 head 和 rows'); if (many(b.rows).some(r => r.length !== many(b.head).length)) err(at, '每一列的格數要和 head 一樣'); }
       else both(b, at, F);
@@ -176,7 +179,7 @@ export async function check(id, { kind, pdf = false, off = [] } = {}) {
       // numbers: the same in both languages, and none that the sheet does not know (the 12 of 圖 12 is not one of them)
       const n = l => new Set(textsOf(b, l).flatMap(s => numbersIn(fill(s, l, c, { ref: () => ' ' }))).filter(telling)), zh = n('zh'), en = n('en'), odd = [...zh].filter(x => !en.has(x) && !en.has(x * 1e4) && !en.has(x * 1e8)).concat([...en].filter(x => !zh.has(x) && !zh.has(x / 1e4) && !zh.has(x / 1e8)));
       if (odd.length) err(at, `中文和英文的數字不一樣：${[...new Set(odd)].join('、')}`);
-      const known = new Set([...uses(b).map(u => c.facts.get(u)), base.figs?.[b.fig]].filter(Boolean).flatMap(f => numbersIn(['zh', 'en'].map(l => fill(JSON.stringify(f), l, c)).join(' ')))), given = new Set(textsOf(b, 'zh').flatMap(s => namesIn(s)).flatMap(x => numbersIn(fill(`{{${x}}}`, 'zh', c))));
+      const known = new Set([...uses(b).map(u => c.facts.get(u)), ...figsOf(b).map(g => base.figs?.[g.fig])].filter(Boolean).flatMap(f => numbersIn(['zh', 'en'].map(l => fill(JSON.stringify(f), l, c)).join(' ')))), given = new Set(textsOf(b, 'zh').flatMap(s => namesIn(s)).flatMap(x => numbersIn(fill(`{{${x}}}`, 'zh', c))));
       const loose = [...zh].filter(x => !known.has(x) && !given.has(x)); if (loose.length) err(at, `這些數字不在它用到的底稿裡：${loose.join('、')}。補進底稿，或用 {{名稱}} 帶入`);
       if (['p', 'key', 'care', 'big', 'abstract', 'list', 'table'].includes(b.t)) { prose++; if (!uses(b).length) own++; }
       if (['ex', 'q'].includes(b.t) && !uses(b).length) err(at, '例子和題目要用 use 指到底稿，答案才對得回去');
@@ -260,7 +263,7 @@ const edition = (eds, kind) => { if (kind === 'base') return { blocks: [] }; con
 /** What the model gets to write a change with. */
 export function forDraft(id, kind, look) {
   const { base, eds } = raw(id), ed = edition(eds, kind); let v = {}; try { v = solve(base.values || {}); } catch { /* shown by the check */ }
-  const say = b => ({ id: b.id, t: b.t, ...(b.zh !== undefined && { zh: b.zh, en: b.en }), ...(b.items && { items: b.items }), ...(b.fig && { fig: b.fig }), ...(uses(b).length && { use: uses(b) }) });
+  const say = b => ({ id: b.id, t: b.t, ...(b.zh !== undefined && { zh: b.zh, en: b.en }), ...(b.items && { items: b.items }), ...(b.fig && { fig: b.fig }), ...(b.afig && { afig: b.afig }), ...(uses(b).length && { use: uses(b) }) });
   return { title: base.title.zh, edition: kind === 'base' ? '底稿' : KINDS[kind], sheet: kind === 'base', limit: kind === 'slides' ? 60 : 0, facts: many(base.facts).map(plainFact), values: Object.fromEntries(Object.entries(base.values || {}).map(([k, x]) => [k, `${v[k]}${x.unit ? ' ' + x.unit : ''}`])), blocks: ed.blocks.map(say), look: many(look).filter(x => (kind === 'base' ? base.facts : ed.blocks).some(b => b.id === x)).slice(0, 5) };
 }
 /** What stands there now, and whether the change would hold together. */

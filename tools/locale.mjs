@@ -8,7 +8,7 @@ import { inScript, inPage, swap, HAN } from '../server/locale.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let strip = t => t;
 /** Not looked through: words for the models have both languages in them, and private integrations belong to this computer. */
-const LEFT = /^(server\/(agent\/words|ris|picks|kg-queue|research|locale)\.mjs|web\/(?:ris|picks|research|research-data|research-proof)\.js)$/;
+const LEFT = /^(server\/(agent\/words|ris|kg-queue|research|locale)\.mjs|web\/(?:ris|research|research-data|research-proof)\.js)$/;
 const files = [...['web', 'server', 'server/agent'].flatMap(d => (fs.existsSync(path.join(ROOT, d)) ? fs.readdirSync(path.join(ROOT, d)).map(f => `${d}/${f}`) : [])), 'web/index.html'].filter((f, i, l) => /\.(js|mjs|html)$/.test(f) && !LEFT.test(f) && l.indexOf(f) === i);
 /** @returns {{missing: {key: string, file: string, slots: string[]}[], unused: string[], wrong: string[]}} */
 export function check(lang = 'en', { all = false } = {}) {

@@ -143,8 +143,8 @@ export function setupSlips(o) {
   /** Puts a slip in the place of the one with the same id, also when its file is no longer the open one. */
   function put(d, r, s) { for (const l of new Set([r.slips, now().doc?.sha256 === d.sha256 && now().rec.slips])) { const i = l ? l.findIndex(x => x.id === s.id) : -1; if (i >= 0) l[i] = s; } if (now().doc?.sha256 === d.sha256) fresh(s.id); }
   function change(s, patch, text) {
-    const { doc: d, rec: r } = now(), old = Object.fromEntries([...Object.keys(patch), ...('place' in patch ? ['x', 'y', 'w'] : [])].map(k => [k, s[k]])), set = p => { const was = r.slips.find(x => x.id === s.id); if (was) { put(d, r, { ...was, ...p }); save(d, s.id, p); } };
-    set(patch); did(text, () => set(old));
+    const { doc: d, rec: r } = now(), old = Object.fromEntries([...Object.keys(patch), ...('place' in patch ? ['x', 'y', 'w'] : [])].map(k => [k, s[k]])), set = p => { const was = (now().doc?.sha256 === d.sha256 ? now().rec : r).slips.find(x => x.id === s.id); if (was) { put(d, r, { ...was, ...p }); save(d, s.id, p); } };
+    set(patch); did(text, () => set(old), d.sha256);
   }
   async function spotFor(d, s) { const pg = await d.page(s.page); let w, h, W; forget(s.id); els.set(s.id, { el: build({ ...s, place: 'on' }), W: 0, h: 0 });
     for (w of [0.37, 0.46, 0.56]) { const t = { ...s, place: 'on', w }, f = fit(t, pg.w, pg.h), H = height(t, f.W), k = within(t, f.k, H, pg.h); h = H * k / pg.h; W = f.W * k / pg.w; if (h < 0.8) break; } // a long one is made wider first
@@ -153,7 +153,7 @@ export function setupSlips(o) {
   function remove(s) {
     const { doc: d, rec: r } = now(), i = r.slips.findIndex(x => x.id === s.id); busy.get(s.id)?.ctl?.abort(); busy.delete(s.id); r.slips = r.slips.filter(x => x.id !== s.id); fresh(s.id);
     const off = api('delete', { kind: 'slip', sha: d.sha256, id: s.id }).catch(e => { if (e.code !== 'gone') toast(e.message); });
-    did('已刪掉這張便利貼。', async () => { await off; let back; try { ({ item: back } = await api('restore', { sha: d.sha256, id: s.id })); } catch (e) { return toast(e.message); } if (r.slips.some(x => x.id === s.id)) put(d, r, back); else r.slips.splice(i, 0, back); if (now().doc?.sha256 === d.sha256) { if (now().rec !== r && !find(s.id)) now().rec.slips.push(back); fresh(s.id); } });
+    did('已刪掉這張便利貼。', async () => { await off; let back; try { ({ item: back } = await api('restore', { sha: d.sha256, id: s.id })); } catch (e) { return toast(e.message); } if (r.slips.some(x => x.id === s.id)) put(d, r, back); else r.slips.splice(i, 0, back); if (now().doc?.sha256 === d.sha256) { if (now().rec !== r && !find(s.id)) now().rec.slips.push(back); fresh(s.id); } }, d.sha256);
   }
 
   /* moving and widening one that lies on its page */

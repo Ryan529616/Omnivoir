@@ -1,0 +1,76 @@
+.desk-reference {
+  position:relative;
+  display:flex;
+  flex:1;
+  flex-direction:column;
+  width:100%;
+  min-height:0;
+  background:var(--desk);
+}
+.desk-reference .dr-tools {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 8px;
+  padding:6px 8px;
+  border-bottom:1px solid var(--rule);
+  background:var(--panel);
+  color:var(--dim);
+  font:13px/1.4 var(--ui);
+  font-variant-numeric:tabular-nums;
+}
+.desk-reference .dr-group {display:flex;align-items:center;gap:2px}
+.desk-reference .dr-group:last-child {margin-left:auto}
+.desk-reference .dr-tools button {color:var(--ink);min-height:30px;padding:0 6px;border-radius:6px}
+.desk-reference .dr-tools button:has(svg) {width:28px;padding:0;color:var(--dim)}
+.desk-reference .dr-tools .dr-fit {min-width:48px;padding:0 3px}
+.desk-reference .dr-tools .dr-jump {color:var(--acc)}
+.desk-reference .dr-page {
+  width:43px;
+  padding:2px;
+  height:27px;
+  border:1px solid var(--rule);
+  border-radius:6px;
+  background:var(--card);
+  text-align:center;
+  color:var(--ink);
+  appearance:textfield;
+}
+.desk-reference .dr-page::-webkit-inner-spin-button {appearance:none}
+.desk-reference .dr-total {margin:0 2px;white-space:nowrap}
+.desk-reference .dr-scroll {
+  flex:1;
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  overflow-anchor:none;
+  scrollbar-gutter:stable;
+  position:relative;
+  padding:12px;
+}
+.desk-reference .dr-scroll:focus-visible {outline:2px solid var(--acc);outline-offset:-2px}
+.desk-reference .dr-status {padding:12px;text-align:center;color:var(--dim);font:14px/1.6 var(--ui)}
+.desk-reference .dr-sheet {
+  position:relative;
+  margin:0 auto;
+  overflow:clip;
+  isolation:isolate;
+  background:#fff;
+  box-shadow:0 0 0 1px rgb(20 28 45/.07),0 2px 10px rgb(20 28 45/.13);
+}
+.desk-reference .dr-sheet > canvas {display:block;width:100%;height:100%}
+[data-t=night][data-page=dim] .desk-reference .dr-sheet > canvas {filter:brightness(.8) contrast(1.04)}
+[data-t=night][data-page=invert] .desk-reference .dr-sheet > canvas {filter:invert(.9) hue-rotate(180deg)}
+.desk-reference .dr-sheet[data-doc=lesson] {background:var(--paper)}
+.desk-reference .dr-sheet > .leaf {position:absolute;left:0;top:0;transform-origin:0 0}
+.desk-reference .dr-covers {position:absolute;inset:0;z-index:1;pointer-events:none}
+.desk-reference .dr-highlight {position:absolute;background:color-mix(in srgb,var(--c) 46%,transparent);border-radius:2px}
+.desk-reference .dr-has-note {pointer-events:auto;cursor:help;border-bottom:2px dotted var(--acc)}
+.desk-reference .dr-has-note:focus-visible {outline:2px solid var(--acc)}
+.desk-reference .dr-has-note::after {content:"";position:absolute;right:-3px;top:-3px;background:var(--acc);border-radius:50%;width:7px;height:7px}
+.desk-reference .dr-note {
+  position:absolute;z-index:2;inset:auto 12px 10px;max-height:45%;overflow:auto;
+  background:var(--card);color:var(--ink);border:1px solid var(--rule);border-left:3px solid var(--acc);
+  border-radius:8px;box-shadow:var(--lift);padding:8px 12px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.desk-reference .dr-cover {position:absolute;background:var(--soft);border:1px solid var(--acc)}

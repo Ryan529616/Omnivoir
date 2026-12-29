@@ -24,7 +24,7 @@ for (const d of ['server', 'web', 'locales']) copy(path.join(ROOT, d), d); for (
 for (const f of ['tools/companion.mjs','tools/companion.py','COMPANION.md','TRY.zh-TW.md']) if(fs.existsSync(path.join(ROOT,f)))copy(path.join(ROOT,f),f);
 
 /* ---------- of the libraries, what the reader loads ---------- */
-const PARTS = { 'pdfjs-dist': ['package.json', 'LICENSE', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'cmaps', 'standard_fonts', 'wasm', 'iccs'], katex: ['package.json', 'LICENSE', 'dist/katex.mjs', 'dist/katex.min.css', 'dist/fonts'], acorn: ['package.json', 'LICENSE', 'dist/acorn.mjs'] };
+const PARTS = { ...{"fflate":["package.json","LICENSE","esm/browser.js"],"tesseract.js":["package.json","LICENSE.md","dist/tesseract.esm.min.js","dist/worker.min.js","dist/worker.min.js.LICENSE.txt","dist/tesseract.min.js.LICENSE.txt"],"tesseract.js-core":["package.json","LICENSE","tesseract-core-lstm.wasm.js"],"@tesseract.js-data/chi_tra":["package.json","4.0.0_best_int/chi_tra.traineddata.gz"],"@tesseract.js-data/eng":["package.json","4.0.0_best_int/eng.traineddata.gz"]}, 'pdfjs-dist': ['package.json', 'LICENSE', 'legacy/build/pdf.min.mjs', 'legacy/build/pdf.worker.min.mjs', 'cmaps', 'standard_fonts', 'wasm', 'iccs'], katex: ['package.json', 'LICENSE', 'dist/katex.mjs', 'dist/katex.min.css', 'dist/fonts'], acorn: ['package.json', 'LICENSE', 'dist/acorn.mjs'] };
 const SKIP = /^LiberationSans|^LICENSE_LIBERATION$|quickjs|\.(ttf|woff)$/i; // pdf.js takes these letters from Windows and runs no scripts here; browsers take the woff2 of a font
 for (const [m, l] of Object.entries(PARTS)) for (const f of l) copy(path.join(ROOT, 'node_modules', m, f), `node_modules/${m}/${f}`, SKIP);
 

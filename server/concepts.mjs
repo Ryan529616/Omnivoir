@@ -17,7 +17,7 @@ const kept = id => { const f = readJson(fileOf(id)); return Array.isArray(f?.lis
 const peers = ids => { if (!Array.isArray(ids) || ids.length > MOST) throw new InputError('教材的清單不對。'); return [...new Set(ids)].filter(id => fileOf(id)); };
 const usable = base => many(base.facts).filter(f => f?.id && (f.zh || f.en || f.tex));
 /** Changes with the words of the facts, and with nothing else. */
-const sign = base => crypto.createHash('sha256').update(JSON.stringify(usable(base).map(f => [f.id, f.zh, f.en, f.tex, f.if]))).digest('hex').slice(0, 16);
+export const sign = base => crypto.createHash('sha256').update(JSON.stringify(usable(base).map(f => [f.id, f.zh, f.en, f.tex, f.if]))).digest('hex').slice(0, 16);
 const bare = s => line(s, 200).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}+*]/gu, '');
 /** Short names say too little to join two concepts by one of their other names. */
 const tells = s => s.length >= (/^[\x20-\x7e]+$/.test(s) ? 3 : 2);

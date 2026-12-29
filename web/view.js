@@ -1,6 +1,7 @@
 // The scrolling page view: all pages below each other, but only those near the window exist in the document.
 // A page is a .pg element with, from back to front: canvas, .hl (coloured marks), .tl (selectable text), .an (links), .ov (frames).
 // Pages stand in rows of one or two. The rows follow each other downwards, or sideways: then each row has a window of its own and the wheel turns it over.
+import {pdfDetail} from './pdf-detail.js';
 const GAP = 14, PAD = 16, SPINE = 6, KEEP = 0.75; // keep this many windows before and after ready
 const LAYERS = ['hl', 'tl', 'an', 'ov'];
 
@@ -14,6 +15,8 @@ const LAYERS = ['hl', 'tl', 'an', 'ov'];
 export function pageView(vp, host, on, look = {}) {
   let doc = null, dims = [], box = [], rows = [], zoom = 'fit', page = 1, crisp = 0, epoch = 0, running = 0, sent = null; // sent: the page the reader was sent to, and where the window stood then; rows: {a, z: first and last page, at, end: where its window starts and stops, top, low: its upper and lower edge}
   const live = new Map(); // page number → {n, el, hl, tl, an, ov, pg, drawn, job}
+  const detail=pdfDetail(vp);
+  let measured=0,measureAfterPaint=null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const NONE = { side: 0, t: 0, b: 0, low: 0 }, pad = n => on.around?.(n, ...dims[n - 1]) || NONE;
   const cols = () => (look.two && dims.length > 1 ? 2 : 1), rowNo = n => (cols() < 2 ? n - 1 : look.cover ? n >> 1 : (n - 1) >> 1);
@@ -42,7 +45,14 @@ export function pageView(vp, host, on, look = {}) {
     for (const p of live.values()) put(p);
   }
   /** Sideways, the height is that of the rows in the window, so a short page has nothing empty below it. */
-  function tall() { const x = vp.scrollLeft, W = vp.clientWidth, seen = rows.filter(r => r.at < x + W - 1 && r.end > x + 1), h = Math.max(vp.clientHeight, ...seen.map(r => r.low + PAD)) + 'px'; if (host.style.height !== h) host.style.height = h; }
+  function tall() {
+    const x=vp.scrollLeft, right=x+vp.clientWidth;
+    let height=vp.clientHeight;
+    for(let i=first(x+1);i<rows.length && rows[i].at<right-1;i++) {
+      if(rows[i].end>x+1)height=Math.max(height,rows[i].low+PAD);
+    }
+    if(host.style.height!==height+'px')host.style.height=height+'px';
+  }
   function put(p) {
     const b = box[p.n - 1]; Object.assign(p.el.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' });
     p.tl.firstChild?.scaleTo?.(b.s); if (p.pg) on.paint(p.n, p); on.placed?.(p.n, b);
@@ -71,7 +81,7 @@ export function pageView(vp, host, on, look = {}) {
     const held = getSelection().anchorNode;
     for (const [n, p] of live) if (!need.has(n) && !(held && p.tl.contains(held))) { p.job?.cancel(); p.el.remove(); live.delete(n); on.gone?.(n); }
     for (const n of need) if (!live.has(n)) add(n);
-    on.moved(page !== was); pump();
+    on.moved(page !== was); pump();detail.request(live.get(page),box[page-1]);
   }
   function add(n) {
     const el = document.createElement('div'); el.className = 'pg'; el.dataset.n = n; el.append(document.createElement('canvas'));
@@ -90,24 +100,51 @@ export function pageView(vp, host, on, look = {}) {
   async function draw(p) {
     const s = box[p.n - 1].s, cv = document.createElement('canvas'), my = p.my; running++;
     try {
-      p.job = p.pg.render(cv, s); await p.job.done; if (live.get(p.n) !== p) return;
+      p.job = p.pg.render(cv, s); await p.job.done;
+      if (my!==epoch || live.get(p.n)!==p) return;
+      // A slower render from a previous zoom must not replace a sharper page.
+      if(p.drawn && Math.abs(s-box[p.n-1].s)>.001)return;
       p.el.querySelector('canvas').replaceWith(cv); p.drawn = s; p.el.dataset.ready = '1';
       if (!p.tl.firstChild) { const tl = await p.pg.textLayer(box[p.n - 1].s, cv, s); if (live.get(p.n) === p && !p.tl.firstChild) { p.tl.append(tl); tl.scaleTo(box[p.n - 1].s); } }
+      if(my===epoch&&live.get(p.n)===p){
+        on.visible?.(doc);
+        if(p.n===page)detail.request(p,box[page-1]);
+      }
     } catch (e) { if (e?.name !== 'RenderingCancelledException' && my === epoch) { console.warn(e); p.drawn = s; on.failed(); } }
-    finally { p.job = null; running--; pump(); }
+    finally { p.job = null; running--; pump(); if(my===epoch)measureAfterPaint?.(); }
   }
   /** The first page's size stands for all until each page has been looked at; what the reader sees stays where it is. */
   async function measure(d, my) {
-    for (let a = 1; a < d.pages; a += 40) {
+    for (let a = measured; a < d.pages; a += 40) {
       const got = await Promise.all(Array.from({ length: Math.min(40, d.pages - a) }, (_, i) => d.page(a + 1 + i).then(p => [p.w, p.h], () => null))); if (my !== epoch) return;
       let changed = false; got.forEach((g, i) => { const o = dims[a + i]; if (g && (Math.abs(g[0] - o[0]) > 0.5 || Math.abs(g[1] - o[1]) > 0.5)) { dims[a + i] = g; changed = true; } });
+      measured=a+got.length;
       if (changed) hold(layout);
     }
   }
-  const where = () => { if (!doc) return null; const b = box[page - 1]; return { n: page, y: (vp.scrollTop - b.y) / b.h }; };
+  const where = () => {
+    if(!doc)return null;
+    const b=box[page-1],r=rows[rowNo(page)],at={n:page,y:(vp.scrollTop-b.y)/b.h};
+    // Keep the horizontal focal point in page coordinates. Old bookmarks
+    // and pages that fit still use only the page number and vertical position.
+    if(r.w>vp.clientWidth+1)at.x=(vp.scrollLeft+vp.clientWidth/2-b.x)/b.w;
+    return at;
+  };
   /** Puts the window over a row (sideways), or moves it sideways only when the page would be out of sight. */
   function aside(n) { const b = box[n - 1], r = rows[rowNo(n)], W = vp.clientWidth, mid = b.x + b.w / 2; if (look.across && r.end - r.at <= W + 1) vp.scrollLeft = r.at; else if (mid < vp.scrollLeft || mid > vp.scrollLeft + W) vp.scrollLeft = b.x - PAD; if (look.across) tall(); }
-  function back(at) { if (!doc) return; stop(); const n = clamp(at.n, 1, box.length), b = box[n - 1], was = page, r = rows[rowNo(n)]; page = n; aside(n); vp.scrollTop = b.y + (at.y ?? 0) * b.h - (at.y === undefined ? 8 + (r.h + PAD <= vp.clientHeight ? r.up : 0) : 0); send(n); now(); if (page !== was) on.moved(true); }
+  function back(at) {
+    if (!doc) return;
+    stop();
+    const n=clamp(at.n,1,box.length), b=box[n-1], was=page, r=rows[rowNo(n)];
+    page=n;
+    if(Number.isFinite(at.x) && r.w>vp.clientWidth+1){
+      const left=b.x+at.x*b.w-vp.clientWidth/2;
+      vp.scrollLeft=look.across?clamp(left,r.at,r.end-vp.clientWidth):left;
+      if(look.across)tall();
+    }else aside(n);
+    vp.scrollTop=b.y+(at.y??0)*b.h-(at.y===undefined?8+(r.h+PAD<=vp.clientHeight?r.up:0):0);
+    send(n);now();if(page!==was)on.moved(true);
+  }
   function hold(fn) { const at = where(); fn(); if (at) back(at); }
 
   /* turning over */
@@ -160,16 +197,33 @@ export function pageView(vp, host, on, look = {}) {
     /** Other rows or another way to go through them; what is being read stays. */
     arrange(to, z = zoom) { if (Object.keys(to).every(k => look[k] === to[k]) && z === zoom) return; stop(); if (!doc) { Object.assign(look, to); return; } const at = where(); Object.assign(look, to); zoom = z; host.style.height = ''; vp.scrollLeft = 0; layout(); back(z === 'page' ? { n: at.n } : at); },
     get doc() { return doc; },
+    // Only the inert page dimensions travel with a sleeping PDF tab.
+    get metrics(){return doc?.kind==='pdf' ? {dims,measured} : null;},
     /** The file is about to be closed: the pages stay on screen until the next file is ready, but nothing more happens to them. */
-    freeze() { epoch++; doc = null; },
-    async load(d, at, z) {
+    freeze() { epoch++; detail.clear();doc = null; },
+    async load(d, at, z, metrics) {
       const my = ++epoch, n = clamp(at.n, 1, d.pages); let one, here;
-      try { one = await d.page(1); here = n > 1 && await d.page(n).catch(() => null); } catch (e) { if (my === epoch) throw e; return; }
+      try { [one,here]=await Promise.all([d.page(1),n>1&&d.page(n).catch(()=>null)]); } catch (e) { if (my === epoch) throw e; return; }
       if (my !== epoch) return; // from here on without waiting, so nobody sees pages and places of two files mixed
       for (const p of live.values()) { p.job?.cancel(); p.el.remove(); } live.clear(); host.dataset.doc = d.kind; host.dataset.ed = d.set?.kind || '';
-      doc = d; zoom = z; page = n; sent = null; dims = d.sizes || Array.from({ length: d.pages }, () => [one.w, one.h]);
+      const cached=d.kind==='pdf' && metrics?.dims.length===d.pages ? metrics : null;
+      doc = d; zoom = z; page = n; sent = null;
+      measured=cached?.measured??1;
+      dims = d.sizes || cached?.dims || Array.from({ length: d.pages }, () => [one.w, one.h]);
       if (here) dims[n - 1] = [here.w, here.h];
-      on.begin?.(d); size = `${vp.clientWidth}x${vp.clientHeight}`; layout(); back(at); if (!d.sizes) measure(d, my);
+      crisp=0;vp.scrollLeft=0;
+      on.begin?.(d); size = `${vp.clientWidth}x${vp.clientHeight}`; layout(); back(at);
+      // Visible content takes priority over the background page-size scan.
+      // A slow or failed render must never stall mixed-size layout.
+      measureAfterPaint=null;
+      if(!d.sizes && measured<d.pages){
+        const begin=()=>{
+          if(my!==epoch||measureAfterPaint!==begin)return;
+          measureAfterPaint=null;measure(d,my);
+        };
+        measureAfterPaint=begin;
+        setTimeout(begin, d.pages>80?300:0);
+      }
     },
     /** What stands around the pages has changed. The page that is being read stays where it is. */
     relay() { if (doc) hold(layout); },
@@ -177,7 +231,7 @@ export function pageView(vp, host, on, look = {}) {
     boxOf: n => (doc && box[n - 1]) || null,
     /** A page got longer or shorter at the bottom of what is seen; nothing above that moves. */
     async regrow(n) { const my = epoch, pg = await doc.page(n); if (my !== epoch) return; dims[n - 1] = [pg.w, pg.h]; const y = vp.scrollTop; layout(); vp.scrollTop = y; now(); },
-    clear() { epoch++; for (const p of live.values()) { p.job?.cancel(); p.el.remove(); } live.clear(); doc = null; },
+    clear() { epoch++; detail.clear();for (const p of live.values()) { p.job?.cancel(); p.el.remove(); } live.clear(); doc = null; },
     /** Zoom, keeping the given window point (or the middle) on the same spot of the page. */
     setZoom(z, x, y) {
       if (!doc) return;

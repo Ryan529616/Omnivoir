@@ -20,7 +20,7 @@ export async function openLesson(id, set) {
 /** ?lesson=…&print=1: only the pages, for pictures of them. */
 export async function printLesson(q) {
   document.body.classList.add('print'); if (q.get('dark')) document.documentElement.dataset.t = 'night';
-  try { const d = await openLesson(q.get('lesson'), { kind: q.get('kind') || 'textbook', lang: q.get('lang') || 'zh', notes: true }), h = document.getElementById('pages'); h.hidden = false; h.dataset.doc = 'lesson'; h.dataset.ed = d.set.kind; await d.print(h); await new Promise(r => setTimeout(r, 300)); document.body.dataset.lesson = 'ready'; }
+  try { const d = await openLesson(q.get('lesson'), { kind: q.get('kind') || 'textbook', lang: q.get('lang') || 'zh', notes: true, open: !!q.get('open') }), h = document.getElementById('pages'); h.hidden = false; h.dataset.doc = 'lesson'; h.dataset.ed = d.set.kind; await d.print(h); await new Promise(r => setTimeout(r, 300)); document.body.dataset.lesson = 'ready'; }
   catch (e) { document.body.dataset.lesson = 'failed'; throw e; }
 }
 
@@ -108,7 +108,7 @@ export function setupLesson(o) {
   }
 
   /* ---------- taking something in ---------- */
-  const undoable = (id, text) => o.did(text, async () => { try { const r = await api('lesson/undo', { id }); if (on(doc()) && doc().id === id) await o.relaid({}, r); o.toast('已復原。'); } catch (x) { o.toast(x.message); } });
+  const undoable = (id, text) => o.did(text, async () => { try { const r = await api('lesson/undo', { id }); if (on(doc()) && doc().id === id) await o.relaid({}, r); o.toast('已復原。'); } catch (x) { o.toast(x.message); } }, 'lesson ' + id);
   const asked = (d, look) => { const l = [...new Set(look)].filter(b => d.block(b) || d.fact(b)).slice(0, 5); return { id: d.id, kind: d.set.kind, look: l, from: [...new Set(l.flatMap(d.facts))], model: o.model() }; };
   const change = (d, ask, more) => ({ ask, html: d.html, eq: d.eq, who: o.who(), ...more, done: async r => { const { chat, ...fresh } = r; if (chat) o.answered(chat); if (doc() === d) await o.relaid({}, fresh, r.at); undoable(d.id, '教材改好了。'); } });
   /** From an answer about this lesson. */

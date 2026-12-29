@@ -3,6 +3,42 @@
 import { esc } from './render.js';
 
 const $ = i => document.getElementById(i);
+
+// The cover carries only the series and issue. Keep the full title available
+// as a heading, including when there is no space for a cover.
+export function lessonPreview(name) {
+  const parts = name.split(/[\uFF5C\uFF1A]/).map(s => s.trim());
+  const pair = parts.length === 2 && parts.every(Boolean);
+  const prefix = pair && parts[0].match(/^(?:(.{1,14}?)\s+)?([A-Z]?\d{1,3})(?:\s+(.+))?$/i);
+  const series = prefix ? [prefix[1], prefix[2]].filter(Boolean).join(' ') : '';
+  const title = prefix ? prefix[3] || parts[1] : parts[0];
+  const sub = pair && (!prefix || prefix[3]) ? parts[1] : '';
+  const label = prefix?.[1] || 'KG Reader', issue = prefix?.[2] || '';
+  // Keep one ink palette per series and vary the curve with the chapter.
+  const palette = [...(prefix?.[1] || title)].reduce((n,c) => n + c.codePointAt(0), 0) % 5;
+  const [light, middle, dark] = [
+    ['#a7d3ac','#35837c','#174957'], ['#b9b6ee','#726caa','#343366'],
+    ['#e6aba3','#b66163','#63394f'], ['#9fccef','#417eb9','#234471'],
+    ['#81cfc8','#247289','#173860']
+  ][palette];
+  const bend = (parseInt(issue.replace(/^\D/, ''), 10) || 0) % 9 * 5;
+  const lines = Array.from({ length: 22 }, (_, i) =>
+    `<path d="M-10 ${191 + i * 7} C100 ${125 + i * 15 + bend} 171 ${382 - i * 9} 310 ${134 + i * 9}"/>`).join('');
+  const leaf = `<span class="hbk" aria-hidden="true">
+    <svg viewBox="0 0 300 400" fill="none">
+      <circle cx="226" cy="168" r="35" fill="#f4b65f"/>
+      <path d="M0 241Q81 135 179 226T310 197V400H0Z" fill="${light}"/>
+      <path d="M0 265C128 358 157 147 300 214V400H0Z" fill="${middle}"/>
+      <path d="M0 258C100 178 180 419 300 265V400H0Z" fill="${dark}"/>
+      <g stroke="${dark}" stroke-width=".95">${lines}</g>
+      <g stroke="#e0faf5" stroke-width=".9" transform="translate(0 69)">${lines}</g>
+    </svg>
+    <span class="hseries">${esc(label)}</span><b>${esc(issue)}</b>
+  </span>`;
+  const heading = `<h2 aria-label="${esc(name)}">${series ? `<small>${esc(series)}</small>` : ''}${esc(pair ? title : name)}${sub ? `<span>${esc(sub)}</span>` : ''}</h2>`;
+  return { leaf, heading };
+}
+
 /** @param {[string,string][]} tabs  id of the section that holds a list, and its name; those that `has` was told about are shown */
 export function setupHome(tabs) {
   const page = $('empty'), home = $('home'), list = $('hlist'), bar = $('htabs'), pre = $('pre'), show = $('show'), has = {}, looks = {};
@@ -15,7 +51,10 @@ export function setupHome(tabs) {
   function tell(what) {
     Object.assign(has, what); const back = Object.values(has).some(v => v), was = me.on; page.classList.toggle('back', back); home.hidden = !back; page.querySelector('.st').hidden = back;
     if (back !== was) { // the same button, message and card, at their place in either page
-      const lead = page.querySelector('.lead'), st = page.querySelector('.st'); (back ? $('hopen') : lead).append($('bOpen2'), $('emsg')); (back ? $('desk') : st).prepend($('ready')); }
+      const lead = page.querySelector('.lead'), st = page.querySelector('.st');
+      if (back) $('hopen').prepend($('bOpen2'), $('emsg'));
+      else { lead.querySelector('.start-file').prepend($('bOpen2')); lead.querySelector('.formats').before($('emsg')); }
+      (back ? $('desk') : st).prepend($('ready')); }
     const l = tabs.filter(([id]) => has[id] !== undefined && has[id] !== false); if (l.length) tab = (l.find(([id]) => id === want) || l.find(([id]) => has[id]) || l[0])[0]; // the lists arrive one after another
     const names = l.map(([id, t]) => `<button type="button" role="tab" data-h="${id}" aria-controls="${id}" aria-selected="${id === tab}">${esc(t)}</button>`).join(''); if (bar.innerHTML !== names) { const f = bar.contains(document.activeElement); bar.innerHTML = names; if (f) bar.querySelector('[aria-selected=true]').focus(); }
     bar.hidden = l.length < 2; for (const [id] of tabs) $(id).hidden = !(back && id === tab && has[id] !== undefined && has[id] !== false); fresh();

@@ -1,4 +1,5 @@
 // Calls to the local server. The token is new at every server start and lives only in this page.
+import {guard,reviewPayload} from './share-scope.js';
 const TOKEN = document.querySelector('meta[name=kgr-token]').content;
 /** This load of the page. Private questions are kept in the server's memory under it and dropped when the page goes away. */
 const VISIT = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -16,6 +17,7 @@ export async function api(path, body, signal) {
   calls.n++; calls.open++; try { return await call(path, body, signal); } finally { calls.n++; calls.open--; }
 }
 async function call(path, body, signal) {
+  guard(path, body);
   let r;
   try {
     r = await fetch('/api/' + path, {
@@ -33,6 +35,7 @@ async function call(path, body, signal) {
 
 /** A call that answers in JSON lines; onLine gets each one as it arrives. */
 export async function stream(path, body, signal, onLine) {
+  body=await reviewPayload(path,body,signal);
   let r; calls.n++;
   try {
     r = await fetch('/api/' + path, { method: 'POST', signal, headers: JSON_HEAD, body: JSON.stringify(body) });

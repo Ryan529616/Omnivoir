@@ -2,13 +2,40 @@
 
 English | [繁體中文](README.zh-TW.md)
 
-A PDF reader for papers. When you get stuck on a formula, a figure, a circuit or a table, draw a box around it and ask. The explanation appears next to the page. You can also ask about the whole paper, and select a page number in an answer to jump to that place in it.
+**[KG Reader 1.1.0](https://github.com/Ryan529616/kg-reader/releases/tag/v1.1.0)** adds document tabs, live reference highlights across windows, links from figures to the passages that cite them, and local OCR. Try the bundled PDF without signing in.
 
-It uses the Claude, ChatGPT or Gemini account you already have. You don't need an API key.
+Back up your records before upgrading. The Windows installer reuses your existing installation and profile. To try a separate copy, extract the portable ZIP to a new folder and create an empty `data` folder next to `KGReader.exe` before launching.
 
-![Drawing a box around a formula, reading the explanation, asking about the paper, and jumping to the sentence behind the answer](docs/demo.gif)
+**Follow a figure back to the argument behind it.** Draw a box around a chart to find the paragraphs that cite it. Jump to a referenced equation or table, then return to the original figure. Reading, highlights and local OCR work without an AI account.
 
-(The document was made for this demo. The answers are Claude's, recorded once and played back faster.)
+![Following a sampled signal from a plot to its explanation and measurements](docs/sampling-en.gif)
+
+## Try it without signing in
+
+1. Choose **Try a sample PDF** on the first screen. You can also open the [three-page sample](web/samples/sampling-en.pdf) from **My reading**.
+2. Press **B**, then drag over the orange plot on page 1. Expand **Passages & references**. Why do six cycles appear to become two?
+3. Select **p. 2** for the explanation or **p. 3** for the measured values. Use the return button to go back. Press **H** to highlight, or **S** to select text.
+4. To compare documents, use **+** for a tab or **New window** for a second display. A browser may open a tab instead, depending on its popup settings.
+
+![Reader with Figure 1 and the linked excerpts](docs/sampling-en.png)
+
+## Platform guide
+
+| Platform | How to run | Scope |
+| --- | --- | --- |
+| Windows x64 | [Installer or portable ZIP](#download) | Native WebView2 window |
+| macOS 14+, Apple silicon | [DMG](#on-a-mac) | Native WebKit window. Intel builds are unverified. |
+| Linux | [Run from source](#run-it-from-source) | Browser mode. Tested on Ubuntu 24.04 under WSL2 with Chromium and Firefox. |
+
+The [test workflow](.github/workflows/reader.yml) checks the two sample papers and local OCR without provider credentials.
+
+## Reading with an optional assistant
+
+You can use your own Claude, ChatGPT or Gemini account. Selecting a checkbox in **Passages & references** limits document sharing to the crop and checked excerpts. Review the preview before sending. **Crop only** includes no document text. **Use standard scope** restores automatic context. A question and any explicitly quoted answer still go to the provider.
+
+The local search follows explicit numbers in readable text on the first 3,000 pages. Unnumbered illustrations, scans, split formulas and complex tables can be missed. Check the page link before relying on a number. Select up to eight excerpts totaling 2,700 characters.
+
+**Preview features.** Design studio is experimental. When sharing a preview, the selected provider can receive its source, the prompt and an image of the visible frame or selected region. Check the attachment before sending. Glasses Studio is disabled by default in the public build. Set `KGR_GLASSES=1` before starting Reader to opt in. Camera and microphone features may require device permissions. The public build excludes the author's private research services and hardware receivers.
 
 ## Research studio · 1.0
 
@@ -56,7 +83,7 @@ The interface is in English or Traditional Chinese and follows your system. You 
 
 ## Connect your AI
 
-One of the three is enough. The start page helps you install it and sign in.
+Choose one provider. On Linux, install and sign in from a terminal, then use **Check again**.
 
 | | Official program | Account you need |
 |---|---|---|
@@ -82,11 +109,11 @@ The reader starts the official program on your computer and hands your question 
 
 ![The mind map of a paper, with one branch selected](docs/mindmap.png)
 
-![The start page, with recent files on the left and a box for questions on the right](docs/start.png)
+![Opening a local sample on the start page](docs/start-en.png)
 
 ## Before you use it
 
-What you ask goes to the company you chose. For a box, that is the boxed image and the text of the related pages. For a question about the whole paper, a question about selected text, a translation or a mind map, it is the text of the whole document, or only the relevant pages if the document is very long. Except for mind maps, a picture of the current page goes along. The file name is sent too. What you write on the start page goes out with the names and locations of the files you opened last, so that you can refer to them. Scanned files have no text, so pictures of the pages are sent. While a voice call is on, what your microphone picks up goes to OpenAI through Codex. Earlier questions in the same conversation are sent again, and if you chose a notes folder, so are the few notes that match. So **don't ask about documents under a non-disclosure agreement**. I don't run a server, and nothing comes to me.
+In standard mode the selected provider can receive your question, document name, page text, images, earlier turns and matching notes. Home chat can include recent filenames and locations. Review **AI context** before asking. Restricting a document question excludes tools, personal notes and conversation history for that turn. To keep the document local, use **AI off** and avoid external lookup and sharing features. A voice call sends microphone audio through Codex to OpenAI. Keep confidential material out of connected services.
 
 How each company uses this content depends on your account settings. Be careful with Gemini: Google may use your questions and answers to improve its products, and people may review them. You can run `agy` in a terminal, type `/config` and turn off Enable Telemetry, but I can't promise that this stops every use.
 
@@ -102,7 +129,9 @@ These companies may change their rules. If one of them stops working here, switc
 
 Questions, highlights and settings are in `%LOCALAPPDATA%\KG Reader`, away from the program. On a Mac they are in `~/Library/Application Support/KG Reader`. Conversations in Normal mode are also kept in the history of Claude Code, Codex or Antigravity.
 
-After you close the window, the program waits as an icon at the right end of the taskbar.
+On Linux the default data directory is `$XDG_DATA_HOME/KG Reader`, falling back to `~/.local/share/KG Reader`. An existing `data/` next to the source or a `KGR_DATA_DIR` override takes precedence. Browser-only items such as recent file handles and saved books also depend on your browser profile.
+
+On Windows, closing the window leaves the program in the system tray.
 
 - **Update**: download the new setup and run it. It closes KG Reader by itself, and your records stay.
 - **Remove**: go to **Settings > Apps > Installed apps** in Windows. It asks whether to delete your records as well, and keeps them unless you say yes. Your PDF files are never deleted.
@@ -112,7 +141,16 @@ After you close the window, the program waits as an icon at the right end of the
 
 ## Run it from source
 
-Install Node.js 22.13 or later and run `start.cmd`. It opens in your browser. On Linux and macOS use `npm ci --ignore-scripts` and `sh start.sh`.
+Use Node.js 22.13 or newer (tested on 24). On Windows, run `start.cmd`. On Linux or macOS run these commands in the extracted source directory.
+
+```sh
+npm ci --ignore-scripts
+sh start.sh
+```
+
+Keep the terminal open. If the browser does not open, follow the loopback URL printed there. Press Ctrl+C to stop the service. To use an assistant on Linux, install and sign in to the provider's CLI on the host running Reader. A browser can ask you to choose a file again or download a new copy instead of overwriting the original.
+
+For local checks, run `npm install --prefix tools --no-save --no-package-lock --ignore-scripts playwright-core@1.61.1`, then `node tools/node_modules/playwright-core/cli.js install chromium` and `node tools/reader-smoke.mjs chromium`. The test uses a temporary profile. See the workflow for OS dependencies and Firefox and WebKit checks.
 
 To build the Mac program yourself, for example for a Mac with an Intel processor, install Node.js and Apple's command line tools (`xcode-select --install`), then run:
 
@@ -136,6 +174,6 @@ If something doesn't work, open an [issue](https://github.com/Ryan529616/kg-read
 
 ## License
 
-[MIT](LICENSE). pdf.js (with core-js), KaTeX, acorn, WebView2, .NET and Node.js have their own licenses. Their texts are in the `licenses` and `node_modules` folders of the download.
+[MIT](LICENSE). See the [third-party notices](licenses/THIRD-PARTY.txt) for PDF rendering, fonts, compression, OCR engines, language data and the desktop runtimes.
 
 This is my own independent project and has no connection with Anthropic, OpenAI or Google. Claude, ChatGPT, Codex, Gemini and Antigravity are trademarks of their owners.

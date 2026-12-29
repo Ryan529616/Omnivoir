@@ -64,6 +64,7 @@ if (mac) {
 const call = wv ? callWindows : callMac, tell = m => { if (wv) wv.postMessage(m); else mac.postMessage(m).catch(e => console.warn(e)); };
 export const host = wv || mac ? {
   tell,
+  captureArtifact: () => call({do:'artifactCapture'}),
   /** `handlers`: what the program may ask for, by name. */
   ready(handlers) { on = handlers; tell({ do: 'ready' }); },
   /** The system's file dialog: {path, handle}, or no path when it was closed. */

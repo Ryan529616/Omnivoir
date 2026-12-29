@@ -1,0 +1,36 @@
+.ck-kit { max-width: 1020px; margin: auto; color: var(--ink); padding: 10px 18px 28px; overflow-wrap: anywhere; container-type: inline-size }
+.ck-kit .ck-status { color: var(--dim); font-size: .9em; min-height: 1.7em; text-align: right }
+.ck-kit .ck-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0 }
+.ck-kit .ck-row > select { flex: 1 1 180px; max-width: 360px; text-overflow: ellipsis }
+.ck-kit .ck-row > strong { margin-right: auto }
+.ck-kit .ck-head { margin-top: 0 }
+.ck-kit .ck-nav { border-bottom: 1px solid var(--rule); gap: 4px; padding-bottom: 8px }
+.ck-kit .ck-nav [aria-pressed=true], .ck-kit .ck-rail [aria-current=true] { color: var(--acc); background: var(--soft); font-weight: 600 }
+.ck-kit .ck-field { display: block; color: var(--dim); font-size: 13px; font-weight: 500; margin-bottom: 12px }
+.ck-kit .ck-field :is(input,textarea) { display: block; width: 100%; margin-top: 5px; padding: 8px 10px; border: 1px solid var(--rule); background: var(--card); border-radius: 7px; color: var(--ink); font: 15px/1.62 var(--face) }
+.ck-kit .ck-field textarea { resize: vertical }
+.ck-kit .ck-row label, .ck-kit article label { display: flex; align-items: center; gap: 7px; cursor: pointer }
+.ck-kit [type=checkbox] { width: 17px; height: 17px; accent-color: var(--acc); margin: 0; flex: none }
+.ck-kit .ck-split { display: grid; grid-template-columns: minmax(150px, 24%) 1fr; gap: 20px; border-top: 1px solid var(--hair); margin-top: 16px; padding-top: 16px }
+.ck-kit .ck-rail { display: flex; flex-direction: column; gap: 5px; align-self: start; padding-right: 12px; border-right: 1px solid var(--rule); max-height: 60dvh; overflow: auto }
+.ck-kit .ck-rail button { text-align: left; white-space: normal; justify-content: flex-start; padding: 8px 10px; overflow-wrap: anywhere }
+.ck-kit .ck-pair { display: grid; grid-template-columns: 2fr 1fr; gap: 14px }
+.ck-kit .ck-help { color: var(--dim); line-height: 1.65; margin: 14px 0 20px }
+.ck-kit img { display: block; width: auto; max-width: 100%; max-height: 360px; object-fit: contain; margin: 10px auto }
+.ck-kit article { border-top: 1px solid var(--rule); padding: 15px 0; white-space: pre-wrap; overflow-wrap: anywhere }
+.ck-kit article label { font-size: 1.1em; font-weight: 600 }
+.ck-kit article small { display: block; margin: 6px 0; color: var(--dim) }
+.ck-kit article p { margin: 10px 0; font: 1.03rem/1.8 var(--face) }
+.ck-kit blockquote { border-left: 3px solid var(--acc); margin: 10px 0; padding-left: 14px; color: var(--dim) }
+.ck-kit .ck-skip :is(small,p,strong,img) { display: none }
+.ck-kit .ck-preview { max-width: 70ch; margin-inline: auto }
+.ck-kit .ck-preview p { font-family: var(--book) }
+@container (max-width: 610px) {
+  .ck-kit .ck-split, .ck-kit .ck-pair { grid-template-columns: 1fr; gap: 4px }
+  .ck-kit .ck-rail { flex-direction: row; overflow: auto; border-right: 0; padding: 0 0 10px }
+  .ck-kit .ck-rail button { max-width: 170px; flex: none; display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
+  .ck-kit button { min-height: 42px; white-space: normal; padding-inline: 8px }
+  .ck-kit .ck-row { gap: 5px }
+  .ck-kit .ck-row select { max-width: 100% }
+  .ck-kit .ck-field :is(input,textarea) { font-size: 16px }
+}

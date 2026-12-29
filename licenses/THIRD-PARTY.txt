@@ -1,0 +1,32 @@
+KG Reader 1.1.0 — third-party notices
+
+Reader's MIT license applies to Reader's original code and sampling example.
+The licenses below apply to the respective components. Paths are relative
+to the extracted Windows folder or the Mac app's Contents/Resources folder.
+For source installs, npm ci installs dependencies from package-lock.json.
+
+Both desktop downloads
+
+* Node.js 24.22.1, including its third-party notices: licenses/Node.js.txt
+* PDF.js 6.5.438: node_modules/pdfjs-dist/LICENSE and licenses/core-js.txt.
+  Additional notices are under pdfjs-dist/cmaps, iccs, standard_fonts
+  and wasm, including Foxit fonts, JBIG2, OpenJPEG and QCMS.
+* KaTeX 0.19.1: node_modules/katex/LICENSE and licenses/KaTeX-fonts.txt.
+* Acorn 8.19.2: node_modules/acorn/LICENSE.
+* fflate 0.8.4: node_modules/fflate/LICENSE.
+* Tesseract.js 7.0.0: node_modules/tesseract.js/LICENSE.md, the notices
+  next to the JavaScript in dist, and licenses/ocr-worker.txt.
+* Tesseract.js Core 7.0.0 (LSTM WASM):
+  node_modules/tesseract.js-core/LICENSE and licenses/ocr-core-libraries.txt.
+* English and Traditional Chinese OCR model data via @tesseract.js-data
+  1.0.0: licenses/ocr-data.txt includes upstream license and file checksums.
+
+Windows download only
+
+* .NET runtime and Windows Desktop runtime: licenses/dotnet.txt,
+  licenses/dotnet-third-party.txt and licenses/dotnet-windows-desktop.txt.
+* WebView2 SDK: licenses/WebView2.txt and licenses/WebView2-notice.txt.
+  The WebView2 browser runtime is supplied by Windows or installed separately.
+
+AI provider CLIs, office software, personal notes, third-party plugins and
+optional user-installed speech models are not bundled with these downloads.

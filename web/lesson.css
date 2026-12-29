@@ -25,7 +25,7 @@
 .r-ex .bd,.r-q .bd{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 0 14px;font-size:16px}.row:is(.r-ex,.r-q)>:is(.gl,.sd){padding-top:12px}:is(.r-ex,.r-q)>.gl{color:var(--ink);font-weight:600}
 .row.r-ex+.r-ex,.row.r-q+.r-q{margin-top:-1px}
 .r-key .bd{font-weight:700;font-size:18px}.r-key>.gl{color:var(--acc);font-weight:600}.r-care>.gl{color:var(--warn);font-weight:600}.r-key .two{font-weight:400}
-.ans{font-size:13px;min-height:30px;padding:0 12px;margin-top:10px}.an1{margin-top:10px}
+.ans{font-size:13px;min-height:30px;padding:0 12px;margin-top:10px}.an1{margin-top:10px}.an1>*+*{margin-top:8px}.r-q figure.qfig{margin:12px 0 4px}.an1 figure.qfig{margin:12px 0 2px}
 .leaf ul{padding:0 0 0 1.15em}.leaf li::marker{color:var(--dim)}.leaf li+li{margin-top:3px}.leaf :is(li,td,th) .two{display:block}
 .leaf table{border-collapse:collapse;width:100%;font:14.5px/1.6 var(--ui)}.leaf :is(th,td){text-align:left;padding:7px 14px 7px 0;border-bottom:1px solid var(--hair);vertical-align:baseline}.leaf thead th{border-bottom:1px solid var(--dim);font-weight:600}.leaf td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 

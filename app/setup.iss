@@ -187,7 +187,13 @@ procedure CurUninstallStepChanged(Step: TUninstallStep);
 var Data: String; I: Integer; Gone: Boolean;
 begin
   if Step <> usPostUninstall then exit;
+  #ifdef IsolatedSetupTest
+  { Fixed at compile time for the separate test installer, never read from
+    an environment variable or an uninstall command line. }
+  Data := '{#Out}\test-profile';
+  #else
   Data := ExpandConstant('{localappdata}\KG Reader');
+  #endif
   if not DirExists(Data) then exit;
   if UninstallSilent then begin
     Gone := False;

@@ -141,7 +141,11 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         return v
     }
     private func titled() {
-        let t = (view?.title ?? "").replacingOccurrences(of: "，KG Reader", with: "").replacingOccurrences(of: ", KG Reader", with: "")
+        var t = view?.title ?? ""
+        for suffix in [" — KG Reader", "，KG Reader", ", KG Reader"] where t.hasSuffix(suffix) {
+            t.removeLast(suffix.count)
+            break
+        }
         window.title = t.isEmpty ? "KG Reader" : t
     }
 
@@ -282,9 +286,44 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         }
     }
 
+    // The trusted main page selects the visible preview. Never take a desktop
+    // screenshot or accept coordinates supplied by a frame or plugin.
+    private func captureArtifact() async throws -> [String: Any] {
+        let unavailable = ["unavailable": true]
+        guard let page = view, !window.isMiniaturized, !page.isHidden else { return unavailable }
+        let script = """
+            const f = document.querySelector('#artifactStudio[open] #artFrame[data-capture]');
+            if (!f || f.getAttribute('src') !== '/artifact-frame' || document.hidden) return null;
+            const a = f.getBoundingClientRect(), p = f.parentElement, b = p.getBoundingClientRect();
+            const x = Math.ceil(Math.max(0,a.left,b.left)), y = Math.ceil(Math.max(0,a.top,b.top));
+            const w = Math.floor(Math.min(innerWidth,a.right,b.left+p.clientWidth))-x;
+            const h = Math.floor(Math.min(innerHeight,a.bottom,b.top+p.clientHeight))-y;
+            if (w<8 || h<8 || document.elementFromPoint(x+w/2,y+h/2)!==f) return null;
+            return {key:f.dataset.capture,x,y,w,h,viewport:innerWidth};
+            """
+        guard let before = try await evaluate(script) as? NSDictionary,
+              let x = before["x"] as? Double, let y = before["y"] as? Double,
+              let w = before["w"] as? Double, let h = before["h"] as? Double,
+              let viewport = before["viewport"] as? Double, viewport > 0 else { return unavailable }
+        let scale = page.bounds.width / viewport
+        let rect = CGRect(x: x*scale, y: y*scale, width: w*scale, height: h*scale)
+        guard page.bounds.contains(rect) else { return unavailable }
+        let config = WKSnapshotConfiguration()
+        config.rect = rect
+        config.snapshotWidth = NSNumber(value: rect.width * min(1, 3200 / (window.backingScaleFactor * max(rect.width, rect.height))))
+        let image = try await page.takeSnapshot(configuration: config)
+        guard page === view, !window.isMiniaturized, !page.isHidden,
+              let after = try await evaluate(script) as? NSDictionary, before.isEqual(after),
+              let bitmap = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let data = NSBitmapImageRep(cgImage: bitmap).representation(using: .png, properties: [:])
+              else { return unavailable }
+        return ["data":data.base64EncodedString()]
+    }
+
     private func heard(_ what: String, _ m: [String: Any]) async throws -> [String: Any] {
         let path = m["path"] as? String, id = m["id"] as? Int ?? 0, name = m["name"] as? String ?? "", files = self.files
         switch what {
+        case "artifactCapture": return try await captureArtifact()
         case "ready":
             ready = true; taken = false; files.dropAll(); app.words()
             if let f = first ?? file { first = nil; open(f) } else if resume && !resumed { resumed = true; tell(["do": "resume"]) }
