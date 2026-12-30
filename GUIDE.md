@@ -1,6 +1,6 @@
 # Omnivoir guide
 
-[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.3](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.3)
+[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.4](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.4)
 
 **Upgrading**　Close the previous version and back up your original documents. If 1.2.0 cannot check for updates, download this release manually. Update custom Windows shortcuts to Omnivoir.exe.
 
@@ -71,8 +71,8 @@ Start with **Discover**. No account is needed to read the six offline guides, ad
 
 ## Download
 
-1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-setup.exe). It includes Node.js and .NET.
-2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
+1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.4/Omnivoir-1.2.4-setup.exe). It includes Node.js and .NET.
+2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.4/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
 3. Choose **Install** to install for your Windows account.
 
 If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `Omnivoir.exe` in the extracted folder. It doesn't work from inside the zip.
@@ -81,7 +81,7 @@ If you'd rather not install anything, download the `windows-x64.zip` file instea
 
 You need Apple silicon (M1 or later) and macOS 14 or later. You don't need to install Node.js.
 
-1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
+1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.4/Omnivoir-1.2.4-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
 2. Open the disk image and drag **Omnivoir** to **Applications**. This build has an ad hoc signature and has not been notarized by Apple. Check the source and your Mac’s security policy before opening it.
 
 The first time you press **Voice**, macOS asks whether Omnivoir may use the microphone.
@@ -144,6 +144,8 @@ On Linux the default data directory is `$XDG_DATA_HOME/Omnivoir`, falling back t
 
 **Settings → Updates** checks GitHub for the latest stable release once a day while the reader is open. This is on by default. Disable automatic checks here, or set `KGR_NO_UPDATES=1` before starting for no update requests. No documents, questions or file names accompany the request.
 
+**Mac with Apple silicon** — Versions through 1.2.3 require a manual upgrade. Quit Omnivoir and replace it in Applications with a build that supports signed updates. For subsequent releases, choose **Download and verify**, then **Install and restart**. Background downloads are optional. Finish active work and private reading, save highlights and keep tab restoration enabled to reopen your windows, reading positions and drafts. Omnivoir keeps the previous app until the replacement finishes starting. If startup fails, it tries to put the previous app back. A read-only volume, missing update signature or build without a trusted key requires manual installation. The project's update signature is separate from Apple notarization.
+
 On Windows, closing the window leaves the program in the system tray.
 
 - **Installed Windows app** — Review the release notes, then select **Download and verify**. Background downloads are optional. The app compares the installer with the SHA-256 digest reported by GitHub. This check does not establish a publisher signature. Confirm **Install and restart** to continue. The reader normally restores the windows, tabs, positions and drafts it saved for this update. Finish active requests and private reading first. For files held only in memory, save a copy before closing the tab. You can also download and run the setup manually.
@@ -173,6 +175,8 @@ sh mac/build.sh
 ```
 
 Move `mac/out/Omnivoir.app` to Applications. I haven't tried it on an Intel Mac. `mac/dmg.sh` makes the disk image.
+
+**Maintainers** — For signed updates, set `OMNIVOIR_UPDATE_KEY_FILE` to an absolute path in a private folder outside the source tree. Run `node mac/sign-update.mjs init` once on the release Mac, back up the private key securely, and reuse it for every release. With that variable set, `mac/dmg.sh` embeds the public key and produces a detached `.dmg.sig`. Publish both the DMG and its signature as assets of the same stable GitHub release. Never upload the private key. A different key requires a manual upgrade.
 
 To build the downloads yourself, you also need the .NET 10 SDK or later, and [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the setup file:
 

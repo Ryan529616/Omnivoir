@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash,createPublicKey,randomUUID,verify} from 'node:crypto';
 import {Readable,Transform} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 
@@ -31,7 +31,7 @@ export function webRevision(root){
   };
 }
 
-export function releaseInfo(json,current){
+export function releaseInfo(json,current,platform='windows'){
   if(!json || typeof json.tag_name!=='string' || !json.tag_name.startsWith('v') || json.draft!==false || json.prerelease!==false)throw Error('release');
   const version=json.tag_name.slice(1);
   if(!stable.test(version)||!stable.test(current))throw Error('version');
@@ -41,16 +41,37 @@ export function releaseInfo(json,current){
   if(!/^[A-Za-z0-9_.-]{1,100}$/.test(slug)||slug==='.'||slug==='..')throw Error('project');
   const a=version.split('.').map(Number),b=current.split('.').map(Number);
   if((a[0]-b[0]||a[1]-b[1]||a[2]-b[2])<=0)return null;
-  const name='Omnivoir-'+version+'-setup.exe';
-  const url=owner+slug+'/releases/download/v'+version+'/'+name;
-  const matches=json.assets?.filter(x=>x.name===name)??[];
-  const asset=matches.length===1?matches[0]:null;
+  const suffix={windows:'setup.exe','mac-arm64':'mac-arm64.dmg'}[platform];
   const release={version,link:json.html_url,notes:typeof json.body==='string'?json.body.slice(0,5000):''};
-  if(asset?.browser_download_url===url && asset.state==='uploaded' && Number.isSafeInteger(asset.size) &&
-     asset.size>0 && asset.size<1024**3 && /^sha256:[0-9a-f]{64}$/.test(asset.digest)){
-    release.asset={name,url,size:asset.size,sha:asset.digest.slice(7)};
+  if(!suffix)return release;
+  function file(name){
+    const url=owner+slug+'/releases/download/v'+version+'/'+name;
+    const matches=json.assets?.filter(x=>x.name===name)??[];
+    const asset=matches.length===1?matches[0]:null;
+    if(asset?.browser_download_url===url && asset.state==='uploaded' && Number.isSafeInteger(asset.size) &&
+       asset.size>0 && asset.size<1024**3 && /^sha256:[0-9a-f]{64}$/.test(asset.digest))
+      return {name,url,size:asset.size,sha:asset.digest.slice(7)};
+  }
+  const name='Omnivoir-'+version+'-'+suffix,asset=file(name);
+  if(asset && platform==='mac-arm64'){
+    const signature=file(name+'.sig');
+    if(signature?.size===64){release.asset=asset;release.signature=signature;}
+  }else if(asset){
+    release.asset=asset;
   }
   return release;
+}
+
+// The Mac app pins the Ed25519 key at build time. The signature binds the
+// entire image to its version and architecture, not just a GitHub URL.
+export function macUpdateMessage(asset){
+  return Buffer.from('Omnivoir update v1\n'+asset.name+'\n'+asset.sha+'\n');
+}
+function verifyMac(asset,signature,key){
+  try{
+    const publicKey=createPublicKey({format:'jwk',key:{kty:'OKP',crv:'Ed25519',x:Buffer.from(key,'base64').toString('base64url')}});
+    return verify(null,macUpdateMessage(asset),publicKey,signature);
+  }catch{return false;}
 }
 
 async function metadata(request,url,signal,optional=false){
@@ -108,23 +129,23 @@ async function download(asset,dir,request,progress,signal){
 
 // Shared by every window of this server. The only remote input is the public
 // release API. A client can choose a policy or action, never a URL or path.
-export function updateService({dataDir,version,installed=false,offline=false,request=fetch,now=Date.now}){
+export function updateService({dataDir,version,installed=false,platform='windows',macKey='',offline=false,request=fetch,now=Date.now}){
   const dir=path.join(dataDir,'updates'),file=path.join(dir,'policy.json');
   let policy={auto:true,download:false,restore:true},checked=0,attempt=0,available=null,ready='',error='',received=0,transfer,checking;
   try{
     const p=JSON.parse(fs.readFileSync(file,'utf8'));
     for(const k of Object.keys(policy))if(typeof p[k]==='boolean')policy[k]=p[k];
-    if(Number.isFinite(p.checked)&&p.checked<=now() && p.version===version){
-      if(p.release)available=releaseInfo(p.release,version);
+    if(Number.isFinite(p.checked)&&p.checked<=now() && p.version===version && (p.platform||'windows')===platform){
+      if(p.release)available=releaseInfo(p.release,version,platform);
       checked=p.checked;
     }
   }catch{}
   const persist=()=>{
     fs.mkdirSync(dir,{recursive:true});
-    const a=available?.asset;
+    const assets=[available?.asset,available?.signature].filter(Boolean).map(a=>({name:a.name,size:a.size,digest:'sha256:'+a.sha,state:'uploaded',browser_download_url:a.url}));
     const release=available && {tag_name:'v'+available.version,html_url:available.link,draft:false,prerelease:false,body:available.notes,
-      assets:a?[{name:a.name,size:a.size,digest:'sha256:'+a.sha,state:'uploaded',browser_download_url:a.url}]:[]};
-    fs.writeFileSync(file+'.tmp',JSON.stringify({...policy,checked,version,release}),{mode:0o600});
+      assets};
+    fs.writeFileSync(file+'.tmp',JSON.stringify({...policy,checked,version,platform,release}),{mode:0o600});
     fs.renameSync(file+'.tmp',file);
   };
   const status=()=>({policy:{...policy},installed,checked,checking:!!checking,downloading:!!transfer,received,error,
@@ -138,14 +159,25 @@ export function updateService({dataDir,version,installed=false,offline=false,req
     const signal=AbortSignal.any([control.signal,AbortSignal.timeout(15*60000)]);
     const get=async()=>{
       const cached=path.join(dir,asset.name);
-      if(fs.existsSync(cached) && fs.statSync(cached).size===asset.size){
+      if(platform==='mac-arm64'){
+        const latest=releaseInfo(await fetchRelease(request,signal),version,platform);
+        if(latest?.asset?.name!==asset.name || latest.asset.sha!==asset.sha || latest.asset.size!==asset.size ||
+            latest.signature.sha!==available.signature.sha)throw Error('integrity');
+        available=latest;persist();
+        const sig=path.join(dir,latest.signature.name);
+        await download(latest.signature,dir,request,()=>{},signal);
+        if(!verifyMac(asset,fs.readFileSync(sig),macKey)){
+          fs.rmSync(sig,{force:true});throw Error('integrity');
+        }
+      }
+      if(fs.existsSync(cached) && fs.lstatSync(cached).isFile() && fs.statSync(cached).size===asset.size){
         const hash=createHash('sha256');
         for await(const chunk of fs.createReadStream(cached,{signal}))hash.update(chunk);
         if(hash.digest('hex')===asset.sha)return;
       }
       // A cached release may predate a rename. Re-resolve the URL by ID
       // without silently changing the file the user agreed to download.
-      const latest=releaseInfo(await fetchRelease(request,signal),version);
+      const latest=platform==='mac-arm64'?available:releaseInfo(await fetchRelease(request,signal),version,platform);
       if(latest?.asset?.name!==asset.name||latest.asset.sha!==asset.sha||latest.asset.size!==asset.size)throw Error('integrity');
       available=latest;persist();
       await download(latest.asset,dir,request,n=>received=n,signal);
@@ -160,7 +192,9 @@ export function updateService({dataDir,version,installed=false,offline=false,req
     if(transfer||checking||!manual&&(!policy.auto||checked&&now()-checked<day||attempt&&now()-attempt<3600000))return;
     attempt=now();error='';
     checking=fetchRelease(request).then(json=>{
-      available=releaseInfo(json,version);
+      const next=releaseInfo(json,version,platform);
+      if(next?.signature?.sha!==available?.signature?.sha || next?.asset?.name!==available?.asset?.name)ready='';
+      available=next;
       checked=now();persist();
       if(policy.auto&&policy.download)begin();
     }).catch(()=>{error='check';}).finally(()=>{checking=null;});
@@ -178,6 +212,11 @@ export function updateService({dataDir,version,installed=false,offline=false,req
       if(!checking && !error && policy.auto && policy.download)begin();
     }
     else if(b.action==='download' && b.version===available?.version)begin();
+    else if(b.action==='invalidate' && platform==='mac-arm64' && b.version===available?.version && !transfer){
+      // The native verifier detected a problem after the download completed.
+      // Offer a fresh check instead of looping on a stale Install button.
+      ready='';received=0;error='verify';
+    }
     else if(b.action==='cancel')transfer?.abort();
     return status();
   }

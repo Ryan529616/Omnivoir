@@ -2120,7 +2120,7 @@ async function restoreSession(state){
   const en=document.documentElement.lang.startsWith('en');
   try{
     await start(false);
-    if(!state)return;
+    if(!state)return true;
     const missing=await docTabs.restore(state,async t=>{
       if(t.sample==='zh'||t.sample==='en'){
         const r=await fetch('/samples/sampling-'+t.sample+'.pdf');if(!r.ok)return false;
@@ -2138,6 +2138,10 @@ async function restoreSession(state){
     });
     await desk.restore(state.conversation);
     if(missing)toast(en?`Could not reopen ${missing} file(s). Check their location and access.`:`有 ${missing} 份檔案無法重新開啟，請確認位置與權限。`);
-  }catch{toast(en?'Some tabs could not be restored.':'部分分頁無法還原。');}
+    // A tab can still fail to open after a successful path check (changed
+    // file, missing permission, or a read error). Don't confirm that launch.
+    const selected=state.tabs.find(t=>t.key===state.active);
+    return missing===0 && (!selected || (selected.lesson ? doc?.id===selected.lesson.id : doc?.sha256===selected.sha));
+  }catch{toast(en?'Some tabs could not be restored.':'部分分頁無法還原。');return false;}
   finally{restoring=false;}
 }

@@ -53,6 +53,9 @@ esac
 plutil -replace CFBundleShortVersionString -string "$numeric" "$inside/Info.plist"
 plutil -replace CFBundleVersion -string "$build" "$inside/Info.plist"
 plutil -insert OmnivoirVersion -string "$version" "$inside/Info.plist"
+if [ -n "${OMNIVOIR_UPDATE_PUBLIC_KEY:-}" ]; then
+  plutil -insert OmnivoirUpdateKey -string "$OMNIVOIR_UPDATE_PUBLIC_KEY" "$inside/Info.plist"
+fi
 
 # ---------- the icon ----------
 icons=$work/Omnivoir.iconset

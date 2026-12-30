@@ -184,9 +184,12 @@ const CODE = () => [...fs.readdirSync(config.codeDir, { recursive: true }).filte
 const born = Date.now(), print = f => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex'), began = new Map(CODE().map(f => [f, print(f)]));
 const outdated = () => { try { return CODE().some(f => fs.statSync(f).mtimeMs > born && began.get(f) !== print(f)); } catch { return false; } };
 const revision=webRevision(ROOT);
-const updateHost=config.app && ['installed','desktop'].includes(process.env.KGR_UPDATE_HOST);
+const macUpdate=process.platform==='darwin' && process.arch==='arm64' && config.app &&
+  process.env.KGR_UPDATE_HOST==='mac-arm64' && !!process.env.KGR_MAC_UPDATE_KEY;
+const updateHost=macUpdate || (process.platform==='win32' && config.app && ['installed','desktop'].includes(process.env.KGR_UPDATE_HOST));
 const updates=updateService({dataDir:config.dataDir,version:config.version,
-  installed:updateHost && process.env.KGR_UPDATE_HOST==='installed',
+  platform:process.platform==='darwin'?'mac-arm64':'windows',macKey:macUpdate?process.env.KGR_MAC_UPDATE_KEY:'',
+  installed:macUpdate || (updateHost && process.env.KGR_UPDATE_HOST==='installed'),
   offline:config.test || !!process.env.KGR_NO_REAL || process.env.KGR_APP_TEST==='1' || process.env.KGR_NO_UPDATES==='1'});
 
 /** A lesson as it is now, and the version that says so. */

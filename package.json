@@ -1,6 +1,6 @@
 {
   "name": "omnivoir",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "type": "module",
   "description": "A local document reader for Windows, macOS and Linux browsers with optional AI discussion",

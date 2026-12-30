@@ -9,6 +9,9 @@ const messages={
   temporary:t('請先處理暫存文件或教材草稿，避免重開後遺失。','Finish temporary files or lesson drafts before updating.'),
   restore:t('請先關閉分頁並處理草稿，或開啟更新後還原。','Close your tabs and finish drafts or enable session restore.'),
   verify:t('無法確認安裝檔與正式版相符。已保留目前的視窗。','Could not verify the installer. Your windows are still open.'),
+  location:t('無法替換這份 App。請先將它放到可寫入的「應用程式」資料夾。','Move the app to a writable Applications folder before updating.'),
+  rollback:t('新版未能啟動，已回復先前版本。','The update could not start. Your previous version was restored.'),
+  recovery:t('未能完整還原視窗，請檢查檔案位置和存取權限。','Some windows could not be restored. Check file locations and permissions.'),
   offline:t('目前環境已停用連線檢查。','Online checks are disabled in this environment.'),
   check:t('無法從 GitHub 確認版本，請稍後再試。','Could not check GitHub. Try again later.'),
   download:t('下載未完成，請重新下載。','Download interrupted. Try again.'),
@@ -34,11 +37,20 @@ export function setupUpdates({api,host,has,settings,toast,prepare,restore,freshn
   prompt.id='updatePrompt';prompt.hidden=true;prompt.role='status';document.body.append(prompt);
   const sessionKey='omnivoir.reload',policyDefault={auto:true,download:false,restore:true};
   let state={policy:policyDefault},css=has.revision?.css,swapping=false,change='',token='',lastPaint='',snooze='',pending=false,monitor;
-  const failed=reason=>{if(reason!=='cancel')toast(messages[reason]||messages.busy);};
+  let installing=false;
+  const failed=reason=>{
+    installing=false;
+    if(has.mac && reason==='verify' && state.release)send('invalidate',{version:state.release.version});
+    paint();
+    if(reason!=='cancel')toast(messages[reason]||messages.busy);
+  };
   if(has.updateHost)window.omnivoirPrepare=prepare;
+  if(has.mac&&host)window.omnivoirRestore=restore;
   function apply(action){
+    if(installing)return;
     $('prefs').close();
     if(host && has.updateHost){
+      if(has.mac){installing=true;toast(t('正在準備更新，請稍候…','Preparing the update…'));}
       host.tell({do:'applyUpdate',action,restore:state.policy.restore,version:state.release?.version});
     }else if(!host && action==='reload'){
       try{
@@ -53,7 +65,7 @@ export function setupUpdates({api,host,has,settings,toast,prepare,restore,freshn
   function paint(){
     const root=$('updateSettings');if(!root)return;
     const {policy,release:r,checked,error,installed,downloading,received,checking}=state;
-    const signature=JSON.stringify([change,state,pending]);
+    const signature=JSON.stringify([change,state,pending,installing]);
     if(signature===lastPaint && root.childElementCount)return;
     lastPaint=signature;
     const toggle=(key,label,info)=>`<label><span><b>${label}</b><small>${info}</small></span><input class="tog" role="switch" type="checkbox" data-update-pref="${key}" ${policy[key]?'checked':''}></label>`;
@@ -63,15 +75,17 @@ export function setupUpdates({api,host,has,settings,toast,prepare,restore,freshn
     const showNotes=root.querySelector('details')?.open;
     const focus=document.activeElement?.dataset.updatePref;
     root.innerHTML=`<h3>Omnivoir ${esc(has.version||'')} · ${t('正式版','Stable')}</h3>
-      ${change?`<div class="update-row"><span>${t('本機程式已更新','Local changes available')}</span>${has.updateHost||!host&&change==='reload'?btn(change,action,true):t('請結束並重新開啟程式','Quit and reopen the app')}</div>`:''}
+      ${change?`<div class="update-row"><span>${t('本機程式已更新','Local changes available')}</span>${has.updateHost&&!has.mac||!host&&change==='reload'?btn(change,action,true):t('請結束並重新開啟程式','Quit and reopen the app')}</div>`:''}
       <div class="update-row"><span role="status">${esc(title)}<small>${checked?t('上次檢查 ','Last checked ')+new Date(checked).toLocaleString():''}</small></span>
       ${checking||pending||downloading?'':btn('check',t('檢查更新','Check for updates'))}</div>
       ${r?`<div class="release">${r.notes?`<details ${showNotes?'open':''}><summary>${t('更新內容','Release notes')}</summary><p>${esc(r.notes)}</p></details>`:''}
         <a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         ${error?`<small role="alert">${messages[error]}</small>`:''}
         ${downloading?`<progress max="${r.size}" value="${received}"></progress> ${Math.floor(received*100/r.size)}% ${btn('cancel',t('取消下載','Cancel download'))}`:
+          installing?`<small role="status">${t('正在準備更新，請稍候…','Preparing the update…')}</small>`:
           r.ready?btn('install',t('安裝並重新啟動','Install and restart'),true):
           r.canDownload?btn('download',t('下載並驗證','Download and verify')+' · '+Math.ceil(r.size/1048576)+' MB',true):
+          has.mac?`<small>${t('這個版本需要手動更新。請從 GitHub 下載符合機型的映像檔，結束程式後再替換。','Manual update required. Download the compatible disk image from GitHub, then quit and replace the app.')}</small>`:
           `<small>${t('請到 GitHub 查看適用的版本。本機開發目錄不會被覆蓋。','See GitHub for compatible files. Local source folders will not be overwritten.')}</small>`}</div>`:''}
       ${toggle('auto',t('自動檢查更新','Check for updates automatically'),t('啟動後每天向 GitHub 查詢正式版，不附文件或對話。','Check GitHub for stable releases daily. No documents or conversations are sent.'))}
       ${installed?toggle('download',t('在背景下載','Download in the background'),t('自動檢查開啟時下載，安裝前會再詢問。','Requires automatic checks. Ask before installing.')):''}

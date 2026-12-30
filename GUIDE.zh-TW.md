@@ -1,6 +1,6 @@
 # Omnivoir 使用手冊
 
-[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.3](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.3)
+[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.4](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.4)
 
 **從舊版升級**　先關閉舊版並備份原始文件。若 1.2.0 無法檢查更新，請手動下載。Windows 主程式改名為 Omnivoir.exe，請更新自訂捷徑。
 
@@ -69,8 +69,8 @@
 
 ## 下載
 
-1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-setup.exe)。已包含 Node.js 和 .NET。
-2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
+1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.4/Omnivoir-1.2.4-setup.exe)。已包含 Node.js 和 .NET。
+2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.4/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
 3. 按「安裝」，只會安裝到你的 Windows 帳號。
 
 不想安裝的話，改下載 `windows-x64.zip`，按右鍵選「解壓縮全部」，再打開資料夾裡的 `Omnivoir.exe`。要先解壓縮，直接在 zip 裡打開不會動。
@@ -79,7 +79,7 @@
 
 需要 Apple 晶片（M1 以後）和 macOS 14 以上，不必另外安裝 Node.js。
 
-1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
+1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.4/Omnivoir-1.2.4-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
 2. 打開映像檔，將 **Omnivoir** 拖到「應用程式」。這一版採用臨時簽章，尚未經 Apple 公證。請在開啟前確認來源及電腦的安全設定。
 
 第一次按「語音」時，macOS 會問能不能用麥克風。
@@ -140,6 +140,8 @@ Linux 預設使用 `$XDG_DATA_HOME/Omnivoir`，未設定時使用 `~/.local/shar
 
 「設定 → 軟體更新」預設在閱讀器開啟期間每天向 GitHub 檢查一次正式版，不附文件、檔名或對話。可以在這裡關閉自動檢查，或在啟動前設定 `KGR_NO_UPDATES=1` 停用更新連線。
 
+**Apple 晶片版 Mac**　1.2.3 和更早版本需要先手動升級一次。請結束 Omnivoir，將支援更新簽章的新版拖到「應用程式」並取代舊版。之後可以按「下載並驗證」，再選「安裝並重新啟動」。背景下載預設關閉。先完成問答、結束匿名閱讀並儲存畫線，保留「更新後還原分頁與草稿」就能接續各視窗的閱讀位置及草稿。新版啟動完成前，Omnivoir 會保留舊程式。若啟動失敗，會嘗試換回舊版。程式所在位置唯讀、發行檔缺少更新簽章或程式未內建信任金鑰時，請手動安裝。專案的更新簽章和 Apple 公證是兩件事。
+
 Windows 關掉視窗後，程式還在工作列右邊的圖示裡待命。
 
 - **Windows 安裝版更新**　查看更新內容，按「下載並驗證」。背景下載預設關閉。程式會核對 GitHub 提供的 SHA-256，這項檢查無法證明發行者的數位簽章。確認「安裝並重新啟動」後，預設會還原這次更新前的視窗、分頁、位置和草稿。請先完成進行中的問答與匿名閱讀，暫存文件請先另存再關閉分頁。你也可以自行下載安裝檔執行。
@@ -168,6 +170,8 @@ sh mac/build.sh
 ```
 
 把 `mac/out/Omnivoir.app` 移到「應用程式」。Intel 的 Mac 我沒試過。磁碟映像檔由 `mac/dmg.sh` 製作。
+
+**發行者**　要製作可自動更新的版本，請將 `OMNIVOIR_UPDATE_KEY_FILE` 指向原始碼目錄外私人資料夾中的絕對路徑。在發行用的 Mac 執行一次 `node mac/sign-update.mjs init`，妥善備份私鑰，後續每版都使用同一把金鑰。設定好環境變數後，`mac/dmg.sh` 會把公鑰寫入 App，並產生獨立的 `.dmg.sig`。請將 DMG 和對應的簽章一起上傳到同一個 GitHub 正式版。不要上傳私鑰。換金鑰時需要手動升級。
 
 要自己做下載檔，另外需要 .NET 10 以上的 SDK，做安裝檔還要 [Inno Setup 6](https://jrsoftware.org/isinfo.php)：
 

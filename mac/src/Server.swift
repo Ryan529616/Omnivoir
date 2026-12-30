@@ -83,6 +83,9 @@ final class Server {
     }
 
     func stop() { stopping = true; run?.stop() }
+    func resetAfterRollback() {
+        starting = nil; run = nil; stopping = false; falls.removeAll()
+    }
 }
 
 /// One run of the server: what it says at the start, and that it ended.
@@ -97,6 +100,14 @@ final class ServerRun {
 
     func start(_ node: String, _ path: String) async -> Start {
         var e = ProcessInfo.processInfo.environment
+        e.removeValue(forKey: "KGR_UPDATE_TICKET")
+        e.removeValue(forKey: "OMNIVOIR_UPDATE_KEY_FILE")
+        e.removeValue(forKey: "KGR_UPDATE_HOST")
+        e.removeValue(forKey: "KGR_MAC_UPDATE_KEY")
+        if MacUpdate.supported {
+            e["KGR_UPDATE_HOST"] = "mac-arm64"
+            e["KGR_MAC_UPDATE_KEY"] = MacUpdate.publicKey
+        }
         e["PATH"] = path
         e["LANG"] = e["LANG"] ?? "en_US.UTF-8" // a program from the Dock has none, and some command line tools then write ASCII
         e["KGR_APP"] = "1"; e["KGR_DATA_DIR"] = Program.data.path

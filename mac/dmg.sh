@@ -9,6 +9,13 @@ stop() { echo "$1" >&2; exit 1; }
 [ $# -ge 1 ] || stop "Which Node.js? sh mac/dmg.sh <node> [folder for the result]"
 node=$1
 out=${2:-$root/mac/out}
+if [ -n "${OMNIVOIR_UPDATE_KEY_FILE:-}" ]; then
+  OMNIVOIR_UPDATE_PUBLIC_KEY=$("$node" "$root/mac/sign-update.mjs" public)
+  export OMNIVOIR_UPDATE_PUBLIC_KEY
+else
+  unset OMNIVOIR_UPDATE_PUBLIC_KEY
+  echo "Manual updates only. Set OMNIVOIR_UPDATE_KEY_FILE to build a signed update." >&2
+fi
 [ "$(lipo -archs "$node" 2>/dev/null)" = arm64 ] || stop "not a Node.js for Apple silicon: $node"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -33,5 +40,9 @@ mkdir -p "$out"
 dmg="$out/Omnivoir-$version-mac-arm64.dmg"
 hdiutil create -quiet -ov -volname "Omnivoir $version" -srcfolder "$work/disk" -fs HFS+ -format ULMO "$dmg"
 hdiutil verify -quiet "$dmg"
+if [ -n "${OMNIVOIR_UPDATE_KEY_FILE:-}" ]; then
+  "$node" "$root/mac/sign-update.mjs" sign "$dmg"
+  shasum -a 256 "$dmg.sig"
+fi
 echo "$dmg: $(du -h "$dmg" | cut -f 1), Node.js $("$node" --version)"
 shasum -a 256 "$dmg"

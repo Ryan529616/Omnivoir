@@ -9,6 +9,7 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     /// The file this window shows, or nil on the start page.
     private(set) var file: String?
     private(set) var ready = false
+    var pendingUpdate: UpdateWindow?
     let window: Frame
     /// Runs in the page before everything else; only the self-check needs it.
     static var watch: WKUserScript?
@@ -98,8 +99,36 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     /* ---------- start ---------- */
     func show(near: ReaderWindow?) {
         place(near)
-        if Program.test { window.orderFrontRegardless() } else { window.makeKeyAndOrderFront(nil) }
+        if let saved = pendingUpdate, !Program.test, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(saved.frame) }) {
+            window.setFrame(saved.frame, display: false)
+            if saved.zoomed && !window.isZoomed { window.zoom(nil) }
+        }
+        if !app.restoringUpdate { reveal() }
         Task { await start() }
+    }
+    func reveal() {
+        if Program.test { window.orderFrontRegardless() } else { window.makeKeyAndOrderFront(nil) }
+    }
+
+    func captureUpdate(restore: Bool) async throws -> UpdateWindow {
+        guard ready, !gone, !leaving, !hiding, asked == nil, window.attachedSheet == nil else { throw UpdateProblem.busy }
+        let script = """
+          const snapshot = window.omnivoirPrepare?.(restore);
+          if (!snapshot || snapshot.blocked) return {blocked:snapshot?.blocked || 'busy'};
+          document.documentElement.inert = true;
+          return {json:JSON.stringify(snapshot)};
+          """
+        guard let result = try await evaluate(script, ["restore": restore]) as? [String: Any] else { throw UpdateProblem.busy }
+        if let blocked = result["blocked"] as? String { throw UpdateBlock(reason: blocked) }
+        guard let json = result["json"] as? String else { throw UpdateProblem.busy }
+        return UpdateWindow(frame: window.frame, zoomed: window.isZoomed, session: Data(json.utf8))
+    }
+    func unlockUpdate() {
+        view?.evaluateJavaScript("document.documentElement.inert = false")
+    }
+    func resumeAfterRollback(_ saved: UpdateWindow, at url: String) {
+        first = nil; file = nil; pendingUpdate = saved
+        go(url)
     }
     private func start() async {
         Task {
@@ -326,8 +355,17 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
         case "artifactCapture": return try await captureArtifact()
         case "ready":
             ready = true; taken = false; files.dropAll(); app.words()
-            if let f = first ?? file { first = nil; open(f) } else if resume && !resumed { resumed = true; tell(["do": "resume"]) }
+            if let saved = pendingUpdate {
+                pendingUpdate = nil; resumed = true
+                let script = "return await window.omnivoirRestore(JSON.parse(snapshot))"
+                let ok = try? await evaluate(script, ["snapshot": String(decoding: saved.session, as: UTF8.self)]) as? Bool
+                app.restored(self, success: ok == true)
+            } else if let f = first ?? file { first = nil; open(f) } else if resume && !resumed { resumed = true; tell(["do": "resume"]) }
             later?(self); later = nil
+        case "applyUpdate":
+            guard m["action"] as? String == "install", let version = m["version"] as? String,
+                  let restore = m["restore"] as? Bool else { return [:] }
+            Task { await app.install(from: self, version: version, restore: restore) }
         case "pick": return try await give(await ReaderWindow.pick(over: window).first?.path)
         case "folder": if let u = await pickFolder(path) { return ["path": u.path] }
         case "file": return try await give(path)
@@ -427,6 +465,7 @@ final class ReaderWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUI
     private func leave() { leaving = true; settle(true); if !gone { window.close() } }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if app.lockedForUpdate { return false }
         if leaving || !ready { return true }
         if asked == nil { Task { _ = await mayGo(quit: false) } } else { front() }
         return false
