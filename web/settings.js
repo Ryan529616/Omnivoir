@@ -6,7 +6,7 @@ import { host } from './host.js';
 import { api } from './api.js';
 import { PARTS } from './lesson-core.js';
 import { partsOff } from './layoutmenu.js';
-import { VENDOR, GOOGLE, state, step, press } from './ready.js';
+import { VENDOR, GOOGLE, state, step } from './ready.js';
 import { setupPlugs } from './plugset.js';
 
 const TABS = [['model', 'chip', '模型'], ['mode', 'tool', '模式與記憶'], ['answer', 'ask', '回答'], ['read', 'doc', '閱讀畫面'], ...(has.lessons ? [['lesson', 'book', '教材']] : []), ...(host ? [['app', 'win', '視窗與啟動']] : []), ['backup', 'cloud', '備份和同步'], ['plug', 'plug', '插件'], ['updates','down',document.documentElement.lang.startsWith('en')?'Updates':'軟體更新'], ['more', 'keys', '快捷鍵與資料']];
@@ -31,8 +31,8 @@ const hsw = (k, label) => `<input type="checkbox" role="switch" class="tog" data
 const pick = (k, label, opts) => `<select class="pick" data-k="${k}" aria-label="${label}">${opts.map(o => (Array.isArray(o) ? `<option value="${esc(o[0])}"${get(k) === o[0] ? ' selected' : ''}>${esc(o[1])}</option>` : o)).join('')}</select>`;
 const lines = (k, label) => `<label class="ln3"><span>${label}</span><textarea rows="${Math.max(3, get(k).length)}" data-k="${k}" maxlength="1700" spellcheck="false">${esc(get(k).join('\n'))}</textarea></label>`;
 
-/** @param {{plans:()=>object, inMenu:(m:object)=>boolean, reload:()=>Promise<void>, day:(at:string)=>string, restored:()=>void, synced:()=>void, noted:()=>void, language:(ui:string)=>Promise<boolean>}} o */
-export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synced, noted, plugged, language }) {
+/** @param {{plans:()=>object, inMenu:(m:object)=>boolean, reload:()=>Promise<object|null>, accountClick:(e:Event,say:Function)=>Promise<boolean>, day:(at:string)=>string, restored:()=>void, synced:()=>void, noted:()=>void, language:(ui:string)=>Promise<boolean>}} o */
+export function setupSettings(dlg, { plans, inMenu, reload, accountClick, day, restored, synced, noted, plugged, language }) {
   let tab = 'model', timer = 0, late = null, typing = null;
   const q = s => dlg.querySelector(s);
   const say = m => { q('.sp').innerHTML = m ? `<span class="fg" role="alert">${esc(m)}</span>` : '改了馬上生效，也會記住。'; };
@@ -41,8 +41,8 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
 
   function models(v) {
     const p = plans(), all = p.models.filter(m => m.vendor === v), item = m => `<label class="mi"><input type="checkbox" data-m="${esc(m.id)}"${inMenu(m) ? ' checked' : ''}><span><b>${esc(m.label)}</b><small>${esc(m.about)}</small></span></label>`;
-    const now = all.filter(m => !m.older), old = all.filter(m => m.older), on = old.filter(inMenu).length, [look, said] = state(p[v]);
-    return `<section class="ml"><h3>${VENDOR[v]}<span class="tg ${look}">${said}</span></h3>${step(v, p[v])}${v === 'gemini' && p[v]?.ok !== false ? `<p class="lead2">${GOOGLE}</p>` : ''}
+    const now = all.filter(m => !m.older), old = all.filter(m => m.older), on = old.filter(inMenu).length, [look, said] = state(p[v], v);
+    return `<section class="ml"><h3>${VENDOR[v]}<span class="tg ${look}" role="status">${said}</span></h3>${step(v, p[v])}${v === 'gemini' && p[v]?.ok !== false ? `<p class="lead2">${GOOGLE}</p>` : ''}
       <div class="mg">${now.map(item).join('')}</div>${old.length ? `<details data-o="${v}"${on ? ' open' : ''}><summary>較舊的模型，${old.length} 個${on ? `，顯示 ${on} 個` : ''}</summary><div class="mg">${old.map(item).join('')}</div></details>` : ''}</section>`;
   }
   let bk = null, typed = ''; // the copy in another folder, as the server last told; `old`: it does not know about this yet
@@ -141,22 +141,34 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     pane.scrollTop = y; fitTex(pane);
     if (at.m) q(`[data-m="${CSS.escape(at.m)}"]`)?.focus({ preventScroll: true });
   }
+  const modelsOpen = () => dlg.open && tab === 'model';
+  function accountError(message) {
+    if (!modelsOpen()) return;
+    say(message);
+    q('.sp [role=alert]').dataset.accountError = '';
+  }
+  async function checkModels() {
+    if (!modelsOpen()) return;
+    const b = q('[data-act="reload"]');
+    b.disabled = true; b.textContent = '檢查中…';
+    if (!await reload() && modelsOpen()) { paint(); accountError('無法確認登入狀態，請再試一次。'); }
+  }
   function open(to = tab) {
-    tab = to; if (dlg.open) return paint();
+    tab = to; if (dlg.open) { paint(); return checkModels(); }
     dlg.innerHTML = `<nav role="tablist" aria-label="設定分類"><h2 id="prefsT">設定</h2>${TABS.map(([k, i, t]) => `<button type="button" role="tab" data-tab="${k}">${icon(i)}${t}</button>`).join('')}</nav>
       <div class="pm"><div class="pb" role="tabpanel"></div><div class="ft"><span class="sp"></span><button type="button" class="pri" data-act="close">完成</button></div></div>`;
     host?.setup().then(s => { setup = s; if (dlg.open && tab === 'app') paint(); });
-    say(''); paint(); dlg.showModal(); q(`[data-tab="${tab}"]`).focus();
+    say(''); paint(); dlg.showModal(); q(`[data-tab="${tab}"]`).focus(); checkModels();
   }
   dlg.addEventListener('close', () => { flush(); dlg.innerHTML = ''; bk = null; typed = ''; other = false; plugs.reset(); });
   dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.bkf input')) { e.preventDefault(); e.target.parentElement.querySelector('[data-act]').click(); } });
   dlg.addEventListener('mousedown', e => { if (e.target === dlg) dlg.close(); }); // a click beside the window
   dlg.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.tab) { flush(); tab = b.dataset.tab; bk = null; other = false; q('.pb').scrollTop = 0; return paint(); }
+    if (b.dataset.tab) { flush(); tab = b.dataset.tab; bk = null; other = false; q('.pb').scrollTop = 0; paint(); return checkModels(); }
     if (b.dataset.act === 'close') dlg.close();
-    if (await press(e, say) || await plugs.click(b)) return;
-    if (b.dataset.act === 'reload') { b.disabled = true; b.textContent = '讀取中…'; await reload(); if (dlg.open && tab === 'model') paint(); }
+    if (await accountClick(e, accountError) || await plugs.click(b)) return;
+    if (b.dataset.act === 'reload') return checkModels();
     if (b.dataset.find) { const f = q('#' + b.dataset.find), { path } = await host.folder(f.value); if (path && f.isConnected) { f.value = path; b.nextElementSibling.focus(); } return; }
     if (b.dataset.act === 'nt-other') { other = true; paint(); return q('#ntf').focus(); }
     if (b.dataset.act === 'nt-use') { const f = q('#ntf').value.trim(); return f ? useNotes(f, b) : q('#ntf').focus(); }
@@ -187,5 +199,8 @@ export function setupSettings(dlg, { plans, inMenu, reload, day, restored, synce
     if (el.dataset.k === 'ui') { if (!await language(el.value)) el.value = prefs.ui; return; }
     if (el.dataset.k && el.tagName !== 'TEXTAREA' && el.type !== 'text') { write(el); if (/^(size|font)$/.test(el.dataset.k)) fitTex(dlg); if (el.dataset.k === 'enter') { paint(); q('[name="p-enter"]:checked').focus({ preventScroll: true }); } }
   });
-  return { open, refresh: () => { if (dlg.open && !['answer', 'mode', 'backup', 'plug'].includes(tab)) paint(); } };
+  return { open, modelsOpen, refresh() {
+    if (q('[data-account-error]')) say('');
+    if (dlg.open && !['answer', 'mode', 'backup', 'plug'].includes(tab)) paint();
+  } };
 }

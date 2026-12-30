@@ -1,14 +1,14 @@
 # <img src="docs/mark.svg" width="36" alt=""> Omnivoir
 
-**English** · [繁體中文](README.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [Guide](GUIDE.md) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
+**English** · [繁體中文](README.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [Guide](GUIDE.md) · [v1.2.3](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.3)
 
 **Read anything. Ask right here.** Open a paper, slide deck, image or design. Select a detail to discuss it with your AI assistant, or follow a figure back to the exact passage that explains it.
 
-[Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe) · [Portable ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-windows-x64.zip) · [Mac · Apple silicon](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.md#run-it-from-source) · [Checksums](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt)
+[Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-setup.exe) · [Portable ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-windows-x64.zip) · [Mac · Apple silicon](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.md#run-it-from-source) · [Checksums](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/SHA256SUMS.txt)
 
 ![Start with a document or a question](docs/start-en.png)
 
-**Omnivoir 1.2.2** renames the Windows app to Omnivoir.exe. On first launch it backs up and renames the old default profile. Close the previous version and [check the upgrade instructions](GUIDE.md) before switching. If 1.2.0 cannot check for updates, download this version manually.
+**Omnivoir 1.2.3** checks your accounts when you open Settings → Models or return from sign-in. You can connect Claude while using Codex and keep your current model selected. See the [upgrade and recovery guide](GUIDE.md) before updating.
 
 ## Try it with one figure
 

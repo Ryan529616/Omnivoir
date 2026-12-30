@@ -1,6 +1,6 @@
 # Omnivoir guide
 
-[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
+[Overview](README.md) · [繁體中文](GUIDE.zh-TW.md) · [Interactive demo](https://ryan529616.github.io/Omnivoir/#en) · [v1.2.3](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.3)
 
 **Upgrading**　Close the previous version and back up your original documents. If 1.2.0 cannot check for updates, download this release manually. Update custom Windows shortcuts to Omnivoir.exe.
 
@@ -71,8 +71,8 @@ Start with **Discover**. No account is needed to read the six offline guides, ad
 
 ## Download
 
-1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe). It includes Node.js and .NET.
-2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
+1. Download the [Windows x64 installer](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-setup.exe). It includes Node.js and .NET.
+2. This build is unsigned. Compare the SHA-256 digest with [SHA256SUMS.txt](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/SHA256SUMS.txt) and check the source before opening it. If Windows or your organization blocks it, follow your device policy.
 3. Choose **Install** to install for your Windows account.
 
 If you'd rather not install anything, download the `windows-x64.zip` file instead, choose **Extract all**, and open `Omnivoir.exe` in the extracted folder. It doesn't work from inside the zip.
@@ -81,7 +81,7 @@ If you'd rather not install anything, download the `windows-x64.zip` file instea
 
 You need Apple silicon (M1 or later) and macOS 14 or later. You don't need to install Node.js.
 
-1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
+1. Download the [Apple silicon disk image](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-mac-arm64.dmg) and verify its SHA-256 against the release checksums.
 2. Open the disk image and drag **Omnivoir** to **Applications**. This build has an ad hoc signature and has not been notarized by Apple. Check the source and your Mac’s security policy before opening it.
 
 The first time you press **Voice**, macOS asks whether Omnivoir may use the microphone.
@@ -91,6 +91,8 @@ The first time you press **Voice**, macOS asks whether Omnivoir may use the micr
 The interface is in English or Traditional Chinese and follows your system. You can change it in the settings, and you can choose another language for the answers there too.
 
 ## Connect your AI
+
+On Windows and macOS, open **Settings → Models** to check your accounts. If you signed in from a terminal, return to this panel to refresh the model list. **Sign in** checks your account before opening a sign-in window. If **Waiting for sign-in** persists, finish signing in with the provider and select **Check again**.
 
 Choose one provider. On Linux, install and sign in from a terminal, then use **Check again**.
 

@@ -1,14 +1,14 @@
 # <img src="docs/mark.svg" width="36" alt=""> Omnivoir
 
-[English](README.md) · **繁體中文** · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [使用手冊](GUIDE.zh-TW.md) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
+[English](README.md) · **繁體中文** · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [使用手冊](GUIDE.zh-TW.md) · [v1.2.3](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.3)
 
 **讀到這裡，我有個問題。** 打開論文、投影片、圖片或設計成品，框出你想討論的地方。可以直接問 Agent，也可以沿著圖表的引用，回到作者解釋它的那一頁。
 
-[Windows x64 安裝版](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe) · [免安裝 ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-windows-x64.zip) · [Mac · Apple 晶片](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.zh-TW.md#從原始碼執行) · [校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt)
+[Windows x64 安裝版](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-setup.exe) · [免安裝 ZIP](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-windows-x64.zip) · [Mac · Apple 晶片](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-mac-arm64.dmg) · [Linux · Node.js 24](GUIDE.zh-TW.md#從原始碼執行) · [校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/SHA256SUMS.txt)
 
 ![從一份文件或一個問題開始](docs/start-zh.png)
 
-**Omnivoir 1.2.2** 的 Windows 主程式已更名為 Omnivoir.exe。首次啟動會先備份舊版預設資料夾，再搬到 Omnivoir。升級前請結束舊版，並[確認資料位置與還原方式](GUIDE.zh-TW.md)。若 1.2.0 無法檢查更新，請手動下載這一版。
+**Omnivoir 1.2.3** 會在開啟「設定 → 模型」或從登入視窗切回來時重新確認登入狀態。已經在用 Codex，也能直接加入 Claude，保留目前選用的模型。從舊版升級前請先看[資料備份與還原說明](GUIDE.zh-TW.md)。
 
 ## 用一張圖試讀
 

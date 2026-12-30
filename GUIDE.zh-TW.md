@@ -1,6 +1,6 @@
 # Omnivoir 使用手冊
 
-[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.2](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.2)
+[回到首頁](README.zh-TW.md) · [English](GUIDE.md) · [互動試讀](https://ryan529616.github.io/Omnivoir/#zh) · [v1.2.3](https://github.com/Ryan529616/Omnivoir/releases/tag/v1.2.3)
 
 **從舊版升級**　先關閉舊版並備份原始文件。若 1.2.0 無法檢查更新，請手動下載。Windows 主程式改名為 Omnivoir.exe，請更新自訂捷徑。
 
@@ -69,8 +69,8 @@
 
 ## 下載
 
-1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-setup.exe)。已包含 Node.js 和 .NET。
-2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
+1. 下載 [Windows x64 安裝檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-setup.exe)。已包含 Node.js 和 .NET。
+2. 這一版未簽章。請先確認下載來源並比對 [SHA-256 校驗碼](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/SHA256SUMS.txt)。若系統或組織政策阻擋安裝，請遵循裝置的安全設定。
 3. 按「安裝」，只會安裝到你的 Windows 帳號。
 
 不想安裝的話，改下載 `windows-x64.zip`，按右鍵選「解壓縮全部」，再打開資料夾裡的 `Omnivoir.exe`。要先解壓縮，直接在 zip 裡打開不會動。
@@ -79,7 +79,7 @@
 
 需要 Apple 晶片（M1 以後）和 macOS 14 以上，不必另外安裝 Node.js。
 
-1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.2/Omnivoir-1.2.2-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
+1. 下載 [Apple 晶片版映像檔](https://github.com/Ryan529616/Omnivoir/releases/download/v1.2.3/Omnivoir-1.2.3-mac-arm64.dmg)，依發行頁的校驗碼比對 SHA-256。
 2. 打開映像檔，將 **Omnivoir** 拖到「應用程式」。這一版採用臨時簽章，尚未經 Apple 公證。請在開啟前確認來源及電腦的安全設定。
 
 第一次按「語音」時，macOS 會問能不能用麥克風。
@@ -89,6 +89,8 @@
 介面有繁體中文和英文，跟著系統的語言，也可以在設定裡換。回答要用哪種語言也在那裡選。
 
 ## 連上 AI
+
+在 Windows 或 macOS 開啟「設定 → 模型」即可檢查各家帳號。若已在終端機登入，切回這個頁面就能更新模型清單。按「登入」時，Omnivoir 會先檢查一次，確認還沒登入才開啟登入視窗。若畫面停在「等待登入」，請完成官方程式的登入步驟，再按「再檢查一次」。
 
 選一家即可。開始頁提供設定說明。Linux 請在終端機完成安裝及登入，再按「再檢查一次」。
 

@@ -17,7 +17,7 @@ import { setupDialogs } from './dialogs.js';
 import { dayOf, timeOf, amount, answers, listed } from './lang.js';
 import { prefs, setPrefs, onPrefs, has } from './prefs.js';
 import { setupSettings } from './settings.js';
-import { VENDOR, card, nobody, press, underWay } from './ready.js';
+import { VENDOR, card, nobody, press, underWay, checked } from './ready.js';
 import { pageView } from './view.js';
 import { readingDesk } from './reading-desk.js';
 import { setupFind } from './find.js';
@@ -140,15 +140,24 @@ addEventListener('focus', () => freshness());
 const WHO = { claude: 'Claude', codex: 'ChatGPT', gemini: 'Gemini' }, vendor = id => { const v = id.split(':')[0]; return WHO[v] ? v : 'claude'; }, who = (id = model) => WHO[vendor(id)];
 const label = id => plans.models.find(m => m.id === id)?.label || who(id);
 const inMenu = m => prefs.shown[m.id] ?? !m.older;
-async function status() {
+// Settings, returning from Terminal and a manual retry may coincide. Share
+// one snapshot instead of racing multiple sets of CLI processes.
+let readingStatus, slowModelTimer;
+function status() {
+  return readingStatus ??= readStatus().finally(() => { readingStatus = null; });
+}
+async function readStatus() {
+  clearTimeout(slowModelTimer);
   try {
     const s = await api('status'); limits = { ...limits, ...s.limits }; plans = s;
+    checked(s);
     for (const m of s.models) if (m.full && !names.has(m.full)) names.set(m.full, m.label);
     if (!s.models.some(m => m.id === model) && !s[vendor(model)]?.busy) model = s.defaultModel;
-    if (s.gemini?.busy) setTimeout(status, 4000); // the others need not wait for a slow one
+    if (s.gemini?.busy) slowModelTimer = setTimeout(status, 4000); // the others need not wait for a slow one
     menu(); practice.changed(); warn(); ready(); if (doc) keepScroll(panel); else composer();
     settings.refresh();
-  } catch (e) { $('warn').hidden = false; $('warn').textContent = e.message; }
+    return s;
+  } catch (e) { $('warn').hidden = false; $('warn').textContent = e.message; return null; }
 }
 /** The menu under the question: the models ticked in the settings, and the one in use. */
 function menu() {
@@ -177,11 +186,31 @@ $('perm').onchange = $('dperm').onchange = e => remember({ [vendor(model) + 'Ask
 /** Without any of the three nothing can be asked: the start page says what to do, and the panel leads to the same in the settings. */
 let none = false;
 function ready() {
-  const was = none; none = nobody(plans); $('ready').hidden = !none; if (none) $('ready').innerHTML = card(plans);
-  if (was && !none) toast(`連上了，現在可以用 ${Object.keys(WHO).filter(v => plans[v]?.ok).map(v => WHO[v]).join('、')} 回答。`);
+  const was = none, expanded = $('aiSetup')?.open;
+  none = nobody(plans); $('ready').hidden = !none;
+  if (none) { $('ready').innerHTML = card(plans); if (expanded) $('aiSetup').open = true; }
+  if (was && Object.keys(WHO).some(v => plans[v]?.ok)) toast(`連上了，現在可以用 ${Object.keys(WHO).filter(v => plans[v]?.ok).map(v => WHO[v]).join('、')} 回答。`);
 }
-$('ready').onclick = async e => { const b = e.target.closest('[data-check]'); if (b) { b.disabled = true; b.textContent = '檢查中…'; return status(); } press(e, toast); };
-let looked = 0; addEventListener('focus', () => { if (none && underWay() && Date.now() - looked > 3000) { looked = Date.now(); status(); } });
+const accountClick = (e, say) => press(e, say, status, () => { ready(); if (settings.modelsOpen()) settings.refresh(); });
+$('ready').onclick = async e => {
+  const b = e.target.closest('[data-check]');
+  if (!b) return accountClick(e, toast);
+  b.disabled = true; b.textContent = '檢查中…';
+  if (!await status()) { ready(); toast('無法確認登入狀態，請再試一次。'); }
+};
+let returnTimer;
+function returned() {
+  clearTimeout(returnTimer);
+  if (document.hidden || !(underWay() || settings.modelsOpen())) return;
+  // A check that started before the window regained focus may be stale.
+  const previous = readingStatus;
+  returnTimer = setTimeout(async () => {
+    if (previous) await previous;
+    if (!document.hidden && (underWay() || settings.modelsOpen())) status();
+  }, 200);
+}
+addEventListener('focus', returned);
+document.addEventListener('visibilitychange', returned);
 function warn() {
   const v = plans[vendor(model)], all = nobody(plans); $('warn').hidden = v?.ok !== false; if (v?.ok !== false) return;
   $('warn').textContent = all ? '還沒連上任何一個 AI。' : v.message; if (all) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ln'; b.textContent = '看怎麼做'; b.onclick = () => settings.open('model'); $('warn').append(b); }
@@ -1763,7 +1792,7 @@ const lay = setupLayout($('bLay'), $('laym'), { parts: () => (isLes() && doc.set
 
 /* settings */
 const settings = setupSettings($('prefs'), {
-  plans: () => plans, inMenu, reload: status, day, restored: () => start(), synced: () => sync.now(), noted: () => composer(), plugged: () => { if (!$('empty').hidden) start(false); },
+  plans: () => plans, inMenu, reload: status, accountClick, day, restored: () => start(), synced: () => sync.now(), noted: () => composer(), plugged: () => { if (!$('empty').hidden) start(false); },
   /** The page comes again in another language, unless something is still being answered. */
   async language(ui) { if (working1()) { toast('還有題目在回答，答完再換語言。'); return false; } await setPrefs({ ui }); reloading = Date.now(); location.reload(); return true; },
 });
