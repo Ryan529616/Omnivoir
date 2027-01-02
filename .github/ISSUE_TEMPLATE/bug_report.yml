@@ -1,0 +1,65 @@
+name: Bug report / 回報問題
+description: Something in Omnivoir does not work as expected. / Omnivoir 有地方不正常。
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Do not post private documents, passwords, tokens or your data folder. For a security problem, use **Report a vulnerability** in the Security tab instead.
+
+        **這個頁面是公開的。** 請不要貼上私人文件、密碼、權杖或 Omnivoir 的資料目錄。安全漏洞請改用 Security 分頁的 **Report a vulnerability**。
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened? / 發生了什麼事？
+      description: Also say what you expected. / 也請寫下你原本預期的結果。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it? / 怎麼重現？
+      description: If you can, try it with the sample PDF. / 可以的話，用範例 PDF 試一次。
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen? / 發生在哪裡？
+      multiple: true
+      options:
+        - Opening or reading a document / 開啟或閱讀文件
+        - Selecting a figure or passage / 框選圖或段落
+        - AI discussion or sign-in / AI 討論或登入
+        - Highlights and notes / 畫線和筆記
+        - Collection and workspaces / 收藏和工作區
+        - Research tools / 研究工具
+        - Install or update / 安裝或更新
+        - Something else / 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Omnivoir version / Omnivoir 版本
+      description: Open Settings → Updates. / 打開「設定 → 軟體更新」。
+      placeholder: 1.2.4
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system / 作業系統
+      placeholder: Windows 11 25H2, macOS 15, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: AI account / AI 帳號
+      description: Only if the problem is in a discussion. / 和 AI 討論有關時再填。
+      placeholder: Claude, ChatGPT, Gemini
